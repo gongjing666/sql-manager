@@ -91,7 +91,20 @@
 | 无头验收 | 真实面板 **9/9 页签通过、pageerror 0、console error 0**；截图 `docs/assets/panel-*.png` |
 | mock 验收 | 9/9 通过、0 报错；截图 `docs/assets/mock-*.png`；35 项交互断言全通过 |
 
-### 1.9 发布产物
+### 1.9 弹层几何（1.1.1 修复）
+
+面板把插件 HTML 注入到 `/software` 文档的 `.layui-layer` 里（不是 iframe），并按「初始内容高度 163px」做垂直居中：
+
+| 视口 | 修复前 layer（top+height） | 修复后 layer | 结果 |
+|---|---|---|---|
+| 1366×768 | 303 + 758 = 1061 > 768 | top 54 / h 660 / bottom 714 | ✅ |
+| 1390×903 | 370 + 893 = 1263 > 903 | top 63 / h 777 / bottom 840 | ✅ |
+| 1440×900 | 369 + 890 = 1259 > 900 | top 63 / h 774 / bottom 837 | ✅ |
+| 1920×1080 | 459 + 1070 = 1529 > 1080 | top 76 / h 929 / bottom 1005 | ✅ |
+
+脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
+
+### 1.10 发布产物
 
 | 项 | 值 |
 |---|---|

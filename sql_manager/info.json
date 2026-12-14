@@ -4,7 +4,7 @@
   "name": "sql_manager",
   "type": "应用",
   "ps": "一个插件管好面板的 MySQL：8.4 LTS 官方二进制/源码安装，接管面板标准路径并写入面板凭据，面板「数据库」页可直接建库/删库/改密；my.cnf 版本感知配置与体检，服务与进程管理，备份恢复与计划，QPS/连接数/InnoDB 监控。只管理一个实例，非宝塔官方插件。",
-  "versions": "1.1.0",
+  "versions": "1.1.1",
   "shell": "install.sh",
   "checks": "plugin/sql_manager/sql_manager_main.py",
   "author": "第三方维护",

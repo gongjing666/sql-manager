@@ -2807,6 +2807,8 @@
     if (view.afterRender) {
       try { view.afterRender(); } catch (afterError) { UI.toast('页面初始化失败：' + (afterError.message || afterError), 'err'); }
     }
+    // 页签内容高度变化后，重新确认弹层尺寸/居中（嵌入模式内部为 no-op）
+    scheduleLayerSync(60);
   }
   function tabLabel(tab) {
     for (var i = 0; i < TABS.length; i++) if (TABS[i].id === tab) return TABS[i].label;
@@ -3011,22 +3013,65 @@
   }
 
   // ---------------------------------------------------------------- 面板融合/启动
-  // 面板弹层（.layui-layer）内容区高度动态可用：按视口减去标题栏，不写死 calc(100vh - Npx)；
-  // 内容超过该高度时由 .sm-content 内部滚动。
+  // 面板弹层用 auto 高度按「初始内容」做垂直居中；内容长高后 layer 的 top/height 不会更新，
+  // 表现为弹层整体偏下、底部被视口截断。宿主没有 layui 全局，只能直接改 DOM 样式：
+  //   h = clamp(560, round(vh*0.86), vh-60)，layer 居中并固定高度，内容区内部滚动。
+  var layerSyncTimer = 0;
+
+  function scheduleLayerSync(delay) {
+    var root = rootEl();
+    if (!root || !root.classList.contains('sm-embedded')) return;
+    if (layerSyncTimer) clearTimeout(layerSyncTimer);
+    layerSyncTimer = setTimeout(function () {
+      layerSyncTimer = 0;
+      syncEmbeddedLayer();
+    }, delay == null ? 80 : delay);
+  }
+
+  function syncEmbeddedLayer() {
+    var root = rootEl();
+    if (!root || !root.classList.contains('sm-embedded')) return;
+    var layer = root.closest ? root.closest('.layui-layer') : null;
+    if (!layer || !layer.style) return;
+    var content = layer.querySelector('.layui-layer-content');
+    if (!content) return;
+    var title = layer.querySelector('.layui-layer-title');
+    var vh = Math.max(320, window.innerHeight || document.documentElement.clientHeight || 0);
+    var vw = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 0);
+    var titleH = title && title.getBoundingClientRect ? Math.round(title.getBoundingClientRect().height) : 0;
+    if (!titleH) titleH = 42;
+    var h = Math.round(vh * 0.86);
+    h = Math.max(560, h);
+    h = Math.min(h, vh - 60);
+    if (!(h > 0)) h = Math.max(360, vh - 90);
+    var contentH = Math.max(160, h - titleH);
+    layer.style.marginTop = '0px';
+    layer.style.height = h + 'px';
+    layer.style.top = Math.max(16, Math.round((vh - h) / 2)) + 'px';
+    // 宽度保持面板给的 700px；仅在水平越界时收回视口内
+    var rect = layer.getBoundingClientRect();
+    var width = Math.round(rect.width || 700);
+    if (rect.left < 0 || rect.left + width > vw) {
+      layer.style.left = Math.max(8, Math.round((vw - width) / 2)) + 'px';
+    }
+    content.style.height = contentH + 'px';
+    content.style.overflow = 'auto';
+    root.style.setProperty('--sm-viewport-h', contentH + 'px');
+    // 填满内容区，避免固定高度后在底部留下空白
+    root.style.height = contentH + 'px';
+    var shell = root.querySelector('.sm-shell');
+    if (shell) shell.style.height = '100%';
+  }
+
   function syncViewportHeight() {
     var root = rootEl();
     if (!root) return;
-    var height;
     if (root.classList.contains('sm-embedded')) {
-      var layer = root.closest('.layui-layer');
-      var title = layer ? layer.querySelector('.layui-layer-title') : null;
-      var titleH = title && title.getBoundingClientRect ? title.getBoundingClientRect().height : 0;
-      height = window.innerHeight - (titleH || 42) - 10;
-      if (!(height > 240)) height = Math.max(240, window.innerHeight - 90);
-    } else {
-      height = window.innerHeight - 32;
+      syncEmbeddedLayer();
+      return;
     }
-    root.style.setProperty('--sm-viewport-h', Math.max(240, Math.round(height)) + 'px');
+    // 非嵌入（mock / 独立打开）保持原行为
+    root.style.setProperty('--sm-viewport-h', Math.max(240, Math.round(window.innerHeight - 32)) + 'px');
   }
 
   // 按插件实际宽度切换档位：面板弹层约 700px 走窄档，独立演示页走宽档。
@@ -3105,6 +3150,13 @@
     shell();
     syncWidthClass();
     syncViewportHeight();
+    if (embedded) {
+      // 面板的 success 回调可能晚于本脚本执行，并会重置 content 内联样式；
+      // 在多个时点重复校正，确保最终 top/height 以我们的计算为准。
+      [0, 80, 260, 800, 1600].forEach(function (delay) {
+        setTimeout(function () { syncEmbeddedLayer(); }, delay);
+      });
+    }
     bindViewport();
     watchHydration(root);
     // 自绘关闭按钮已就绪后才隐藏面板原生 X；脚本异常时面板 X 保持可用

@@ -917,6 +917,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-range-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #sm-root .sm-mon-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sm-s4); }
 #sm-root .sm-chart-card { padding: 12px 14px 10px; display: flex; flex-direction: column; min-height: 196px; }
+#sm-root .sm-net-chart { grid-column: 1 / -1; }
 #sm-root .sm-chart-card .chart-head { display: flex; align-items: baseline; gap: var(--sm-s2); flex-wrap: wrap; }
 #sm-root .sm-chart-card .chart-title { font-size: var(--sm-fs-xs); color: var(--sm-text-2); }
 #sm-root .sm-chart-card .chart-value { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }

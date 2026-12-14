@@ -210,10 +210,15 @@ class CnfFile(object):
         return None, None
 
     def set(self, section, key, value, remove=False):
-        '''设置/删除某段某键。返回 'updated' | 'removed' | 'added' | 'absent'。'''
+        '''设置/删除某段某键。返回 'updated' | 'removed' | 'added' | 'absent'。
+
+        参数名按 MySQL 规则做等价匹配（bind_address 与 bind-address 视为同一个），
+        命中已有行时沿用原行拼写，避免同一参数出现两种写法。
+        '''
+        canon = lambda k: str(k or '').strip().lower().replace('_', '-')
         for idx, raw in enumerate(self.lines):
             km = self.KV_RE.match(raw)
-            if not km or km.group(2) != key:
+            if not km or canon(km.group(2)) != canon(key):
                 continue
             in_section = False
             for j in range(idx - 1, -1, -1):
@@ -227,7 +232,7 @@ class CnfFile(object):
                 del self.lines[idx]
                 return 'removed'
             indent = km.group(1) or ''
-            self.lines[idx] = '%s%s = %s' % (indent, key, value)
+            self.lines[idx] = '%s%s = %s' % (indent, km.group(2), value)
             return 'updated'
         if remove:
             return 'absent'
@@ -497,6 +502,56 @@ class ConfigMixin(object):
         return self.cnf_save({'ver': ver, 'changes': changes, 'note': 'profile:' + pid})
 
     # ---- 体检 ----
+    @staticmethod
+    def _canon_key(key):
+        '''参数名规范化：小写 + 下划线转连字符（MySQL 里 bind_address 与 bind-address 等价）。'''
+        return str(key or '').strip().lower().replace('_', '-')
+
+    def _cnf_spelling(self, ver):
+        '''当前 my.cnf 里实际出现的参数拼写：canonical -> {key, section}。'''
+        out = {}
+        try:
+            path, cnf, _ = self._cnf_load(ver)
+            for block in cnf.blocks():
+                for entry in block['entries']:
+                    if entry.get('comment'):
+                        continue
+                    k = entry.get('key') or ''
+                    if not k or k.startswith('!'):
+                        continue
+                    out.setdefault(self._canon_key(k),
+                                   {'key': k, 'section': block['section'] or '[mysqld]'})
+        except Exception:
+            pass
+        return out
+
+    @staticmethod
+    def _human_size(num):
+        '''把裸字节数转成 MySQL 可读容量（38400M / 38G）。'''
+        try:
+            n = int(num)
+        except (TypeError, ValueError):
+            return str(num)
+        if n < 1024 * 1024:
+            return str(n)
+        for unit in ('G', 'M'):
+            step = 1024 ** (3 if unit == 'G' else 2)
+            if n >= step:
+                value = int(round(n / float(step)))
+                return '%d%s' % (value, unit)
+        return '%dK' % int(round(n / 1024.0))
+
+    def _diag_fix(self, spelling, key, value, reason):
+        '''生成建议修复项：key 对齐 my.cnf 里已有的真实拼写，容量值转人类可读。'''
+        canon = self._canon_key(key)
+        hit = spelling.get(canon)
+        actual = (hit or {}).get('key') or key
+        section = (hit or {}).get('section') or '[mysqld]'
+        if canon.endswith(('-size', '-capacity', 'log-file-size')):
+            value = self._human_size(value)
+        return {'key': actual, 'value': value, 'reason': reason,
+                'section': section, 'exists': bool(hit)}
+
     def cnf_diagnose(self, args):
         ver, bad = self._need_ver(args)
         if bad:
@@ -593,6 +648,13 @@ class ConfigMixin(object):
         if num('tmp_table_size') < 16 * 1024 * 1024:
             add('tmp', '内存临时表偏小', 'warn', 'tmp_table_size 偏小会产生磁盘临时表',
                 {'key': 'tmp_table_size', 'value': str(64 * 1024 * 1024), 'reason': '建议 64M'})
+        # 建议项对齐 my.cnf 里已有的真实拼写（bind_address -> bind-address），
+        # 并把裸字节数转成可读容量，避免前端「填入」时新增出重复/冲突的参数行。
+        spelling = self._cnf_spelling(ver)
+        for check in checks:
+            fix = check.get('fix')
+            if isinstance(fix, dict) and fix.get('key'):
+                check['fix'] = self._diag_fix(spelling, fix['key'], fix.get('value'), fix.get('reason'))
         score = max(0, min(100, 100 - penalty))
         return self._ok({'score': score, 'checks': checks, 'running': True,
                          'level': 'ok' if score >= 85 else ('warn' if score >= 60 else 'risk')})

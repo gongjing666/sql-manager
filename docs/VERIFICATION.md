@@ -88,7 +88,7 @@
 | 面板融合 | `data-sm-ready` 标记 + `sm-embedded sm-w-sm 700px` 窄档；真实面板 layer `transform=none`、`setwin=none` |
 | 单实例文案 | 「单实例」×16、「更换版本」×3、「面板集成」×11、「安装向导」×2 |
 | 监控命中率 | 真实数据 97.6%（采集器存百分数，前端 `v<=1` 才 ×100，不再压平） |
-| 无头验收 | 真实面板 **9/9 页签通过、pageerror 0、console error 0**；截图 `docs/assets/panel-*.png` |
+| 无头验收 | 真实面板 **9/9 页签通过**（1.1.0 时期；1.1.3 起为 7 页签）、pageerror 0、console error 0；截图 `docs/assets/panel-*.png` |
 | mock 验收 | 9/9 通过、0 报错；截图 `docs/assets/mock-*.png`；35 项交互断言全通过 |
 
 ### 1.9 弹层几何（1.1.1 修复）
@@ -103,6 +103,19 @@
 | 1920×1080 | 459 + 1070 = 1529 > 1080 | top 76 / h 929 / bottom 1005 | ✅ |
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
+
+### 1.9.3 页签收敛与体检填入（1.1.3）
+
+| 项 | 结果 |
+|---|---|
+| 页签 | **7 个**：概览 / 安装 / 服务 / 用户 / 配置 / 监控 / 日志（「数据库」「备份」交回面板） |
+| 真实面板「填入」 | 点击后用 DOM 实测：行数 **42 → 42**（未新增），`bind-address` 行进入「待保存」，
+  toast「已填入待保存（修改 bind-address）」，无 `bind_address` 下划线新参数 |
+| 后端保存等价匹配 | `cnf_save` 传 `bind_address` 只改 `bind-address` 一行：行数 **48 → 48**，值正确更新 |
+| 建议项契约 | `fix` = `{key:'bind-address', value:'127.0.0.1', section:'[mysqld]', exists:true, reason:…}`；
+  `innodb_buffer_pool_size` 的裸字节数转 `37G` |
+| 监控「网络流量」 | 容器宽 968，卡片宽 968，右边界 gap **0**（整行铺满） |
+| 无头验收 | 真实面板 **7/7 页签通过**、pageerror 0、console error 0 |
 
 ### 1.10 弹层宽度与纵向滚动（1.1.2）
 

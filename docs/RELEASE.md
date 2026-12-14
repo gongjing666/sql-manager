@@ -7,7 +7,7 @@
 - [ ] `node scripts/build-frontend.mjs` 已重新生成 `sql_manager/index.html`（版本号注入正确）。
 - [ ] `./scripts/sync-plugin.sh --install` 后在真实面板上跑通：
   - [ ] `scripts/dev/api-check.mjs` 全方法通过（含 `ping`、`get_overview`、`db_list`、`monitor_snapshot`）
-  - [ ] `scripts/dev/e2e-panel.mjs --tabs` 9 页签断言通过、无 pageerror
+  - [ ] `scripts/dev/e2e-panel.mjs --tabs` 7 页签断言通过、无 pageerror
 - [ ] 真实安装一个版本（建议最新 LTS）并完成建库/用户/备份/恢复冒烟。
 - [ ] `git status` 干净（发布包基于提交内容）。
 

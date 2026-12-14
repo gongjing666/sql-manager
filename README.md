@@ -144,7 +144,7 @@ node scripts/build-frontend.mjs     # 由 static/ 生成 index.html
 NODE_PATH=/root/dsh-browser-tools/node_modules \
   node scripts/dev/api-check.mjs --plugin sql_manager --methods ping,get_overview,db_list --param ver=8.4.13
 
-# 无头浏览器 9 页签验收
+# 无头浏览器 7 页签验收
 NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --tabs
 ```
 

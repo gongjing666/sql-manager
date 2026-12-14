@@ -37,14 +37,13 @@ const EXIT_OK = 0;
 const EXIT_FAIL = 1;
 const EXIT_ENV = 2;
 
-// sql_manager 的 9 个页签契约。id 为主键，aliases 兼容前端实际取值，label 用于文本匹配兜底。
+// sql_manager 的 7 个页签契约（1.1.3 起「数据库」「备份」交回面板原生功能，不再在插件内提供）。
+// id 为主键，aliases 兼容前端实际取值，label 用于文本匹配兜底。
 const EXPECTED_TABS = [
   { id: 'overview', label: '概览', aliases: ['overview', 'summary', 'dashboard', 'home'] },
   { id: 'install', label: '安装', aliases: ['install', 'installs', 'version', 'versions', 'setup'] },
   { id: 'service', label: '服务', aliases: ['service', 'services', 'runtime'] },
-  { id: 'database', label: '数据库', aliases: ['database', 'databases', 'db', 'dbs'] },
   { id: 'user', label: '用户', aliases: ['user', 'users', 'account', 'accounts'] },
-  { id: 'backup', label: '备份', aliases: ['backup', 'backups', 'restore'] },
   { id: 'config', label: '配置', aliases: ['config', 'configuration', 'cnf', 'settings'] },
   { id: 'monitor', label: '监控', aliases: ['monitor', 'monitoring', 'metrics'] },
   { id: 'logs', label: '日志', aliases: ['log', 'logs', 'logging'] },

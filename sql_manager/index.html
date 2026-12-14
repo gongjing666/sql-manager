@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sm-version" content="1.1.2">
+<meta name="sm-version" content="1.1.3">
 <meta name="color-scheme" content="light dark">
 <title>数据库管理器</title>
 <style>
@@ -926,6 +926,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-range-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #sm-root .sm-mon-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sm-s4); }
 #sm-root .sm-chart-card { padding: 12px 14px 10px; display: flex; flex-direction: column; min-height: 196px; }
+#sm-root .sm-net-chart { grid-column: 1 / -1; }
 #sm-root .sm-chart-card .chart-head { display: flex; align-items: baseline; gap: var(--sm-s2); flex-wrap: wrap; }
 #sm-root .sm-chart-card .chart-title { font-size: var(--sm-fs-xs); color: var(--sm-text-2); }
 #sm-root .sm-chart-card .chart-value { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
@@ -1071,7 +1072,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
   </div>
 </div>
 <script>
-window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-12-14T08:08:17.196Z"};
+window.__SM_BUILD__ = {"version":"1.1.3","hash":"52e95de801f0","built_at":"2026-12-14T08:35:15.633Z"};
 </script>
 <script>
 /*!
@@ -1621,9 +1622,7 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     { id: 'overview', label: '概览' },
     { id: 'install', label: '安装' },
     { id: 'service', label: '服务' },
-    { id: 'database', label: '数据库' },
     { id: 'user', label: '用户' },
-    { id: 'backup', label: '备份' },
     { id: 'config', label: '配置' },
     { id: 'monitor', label: '监控' },
     { id: 'log', label: '日志' }
@@ -1645,14 +1644,7 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
       jobId: '', job: null, jobTail: [], jobTimer: 0,
       form: { root_password: '' }
     },
-    db: {
-      sub: 'list', search: '', sort: 'size',
-      detail: null, detailError: null,
-      query: { sql: '', db: '', limit: 200, result: null, error: null, running: false },
-      lastOutput: null
-    },
     user: { search: '', grants: null, grantsFor: null },
-    backup: { filter: 'all', jobId: '', job: null, jobTail: [], jobTimer: 0, schedule: null, scheduleError: null },
     config: {
       pending: {},
       open: {}, kbOpen: {}, expanded: false,
@@ -2467,7 +2459,8 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
       m.diagnose = {
         score: 78,
         checks: [
-          { id: 'buffer_pool', title: 'InnoDB 缓冲池偏小', level: 'warn', detail: 'innodb_buffer_pool_size 当前 128M，实测命中率 96.2%；专用数据库机建议为物理内存的 60%~75%。', fix: { key: 'innodb_buffer_pool_size', value: '12G', reason: '约为 64G 物理内存的 60%，可显著提升命中率' } },
+          { id: 'buffer_pool', title: 'InnoDB 缓冲池偏小', level: 'warn', detail: 'innodb_buffer_pool_size 当前 128M，实测命中率 96.2%；专用数据库机建议为物理内存的 60%~75%。', fix: { key: 'innodb_buffer_pool_size', value: '12884901888', reason: '约为 64G 物理内存的 60%，可显著提升命中率', section: '[mysqld]', exists: true } },
+          { id: 'bind_address', title: '监听地址过宽', level: 'warn', detail: 'bind-address = 0.0.0.0，所有网卡均可访问；单机应用建议只监听本机或内网地址。', fix: { key: 'bind_address', value: '127.0.0.1', reason: '减少攻击面，只允许本机访问', section: '[mysqld]', exists: true } },
           { id: 'slow_query_log', title: '慢查询日志未开启', level: 'risk', detail: 'slow_query_log = 0，无法定位慢 SQL；线上出现性能问题时会失去最重要的排查依据。', fix: { key: 'slow_query_log', value: '1', reason: '开启慢查询日志，配合 long_query_time=1' } },
           { id: 'long_query_time', title: '慢查询阈值偏高', level: 'warn', detail: 'long_query_time = 2 秒，会漏掉 1~2 秒的慢查询；Web 业务通常建议 1 秒。', fix: { key: 'long_query_time', value: '1', reason: '缩短采集阈值，提前发现慢 SQL' } },
           { id: 'max_connections', title: '最大连接数偏低', level: 'warn', detail: 'max_connections = 151，当前峰值连接 34，但促销期间容易触顶（Too many connections）。', fix: { key: 'max_connections', value: '500', reason: '结合 thread_cache_size=64 使用' } },
@@ -4266,10 +4259,9 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
       }).join('') +
         '<span class="sm-tabs-meta"></span>';
     }
-    var cnt = { database: 0, user: 0 };
+    var cnt = { user: 0 };
     var info = currentVersionInfo();
     if (info) {
-      cnt.database = Number(info.dbs) || 0;
       cnt.user = Number(info.users) || 0;
     }
     TABS.forEach(function (tab) {
@@ -4321,13 +4313,7 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     state.data = {};
     state.dataVer = {};
     state.tabError = {};
-    state.db = {
-      sub: 'list', search: '', sort: 'size', detail: null, detailError: null,
-      query: { sql: '', db: '', limit: 200, result: null, error: null, running: false },
-      lastOutput: null
-    };
     state.user = { search: '', grants: null, grantsFor: null };
-    state.backup = { filter: 'all', jobId: '', job: null, jobTail: [], jobTimer: 0, schedule: null, scheduleError: null };
     state.config = {
       pending: {}, open: {}, kbOpen: {}, expanded: false,
       runtime: null, runtimeQuery: '', runtimeLoading: false, saveResult: null
@@ -4338,7 +4324,7 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
   }
 
   function stopViewTimers() {
-    ['install', 'backup'].forEach(function (key) {
+    ['install'].forEach(function (key) {
       if (state[key] && state[key].jobTimer) {
         clearInterval(state[key].jobTimer);
         state[key].jobTimer = 0;
@@ -5461,164 +5447,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     return '<div class="sm-metric"><div class="label">' + esc(label) + '</div><div class="value' + (mono ? ' small-value' : '') + '" title="' + esc(String(value)) + '">' + esc(String(value)) + '</div></div>';
   }
 
-  // ---------------------------------------------------------------- 数据库
-  function databaseData() {
-    return state.data.database || {};
-  }
-  function findDb(name) {
-    var list = (databaseData().list && databaseData().list.databases) || [];
-    for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
-    return null;
-  }
-  function dbListHTML() {
-    var data = databaseData();
-    var payload = data.list || { databases: [], total_size: 0 };
-    var databases = (payload.databases || []).slice();
-    var query = String(state.db.search || '').toLowerCase();
-    if (query) databases = databases.filter(function (db) { return db.name.toLowerCase().indexOf(query) >= 0; });
-    databases.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
-    var html = '<div class="sm-view">';
-    html += '<div class="sm-card"><div class="sm-card-head">数据库<span class="sm-card-sub">' + (payload.databases || []).length + ' 个 · 共 ' + fmtBytes(payload.total_size) + '</span>' +
-      '<span class="sm-spacer"></span><button class="sm-btn sm primary" data-act="dbCreate">' + UI.icon('plus', 13) + '新建数据库</button></div>' +
-      '<div class="sm-card-body flush"><div class="sm-toolbar" style="padding:10px 12px">' +
-      '<div class="sm-search"><input class="sm-input" id="smDbSearch" data-db-search placeholder="搜索数据库名" value="' + esc(state.db.search) + '"></div>' +
-      '<span class="sm-muted sm-small">按大小降序 · 系统库仅展示</span><span class="sm-spacer"></span>' +
-      '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button></div>' +
-      '<div class="sm-table-wrap" style="max-height:560px">';
-    if (!(payload.databases || []).length) {
-      html += '<div class="sm-table-empty">该实例还没有业务数据库，点击右上角「新建数据库」创建第一个。</div>';
-    } else if (!databases.length) {
-      html += '<div class="sm-table-empty">没有匹配「' + esc(state.db.search) + '」的数据库</div>';
-    } else {
-      html += '<table class="sm-table"><thead><tr><th>数据库</th><th>字符集 / 排序规则</th><th class="num">表数</th><th class="num">行数</th><th class="num">大小</th><th>引擎</th><th>最近更新</th><th>操作</th></tr></thead><tbody>' +
-        databases.map(function (db) {
-          return '<tr><td><span class="sm-db-name mono">' + esc(db.name) + '</span>' + (db.system ? ' ' + UI.pill('系统', 'muted') : '') + '</td>' +
-            '<td class="small">' + esc(db.charset) + '<span class="sm-muted"> / ' + esc(db.collation) + '</span></td>' +
-            '<td class="num">' + fmtNum(db.tables) + '</td><td class="num">' + fmtNum(db.rows) + '</td><td class="num">' + fmtBytes(db.size) + '</td>' +
-            '<td class="small">' + esc(db.engine || '--') + '</td><td class="small sm-muted">' + fmtTime(db.last_updated) + '</td>' +
-            '<td class="sm-db-actions"><div class="sm-row" style="gap:4px">' +
-            '<button class="sm-btn xs" data-act="dbDetail" data-db="' + esc(db.name) + '">详情</button>' +
-            '<button class="sm-btn xs" data-act="dbQueryJump" data-db="' + esc(db.name) + '">查询</button>' +
-            (db.system ? '' : '<button class="sm-btn xs danger" data-act="dbDrop" data-db="' + esc(db.name) + '">删除</button>') +
-            '</div></td></tr>';
-        }).join('') + '</tbody></table>';
-    }
-    html += '</div></div></div></div>';
-    return html;
-  }
-
-  function dbDetailHTML() {
-    var detail = state.db.detail;
-    if (!detail) {
-      return '<div class="sm-view">' + emptyCard({ title: '正在读取数据库详情…', text: '若长时间无响应，请返回列表重试。', actions: '<button class="sm-btn sm" data-act="dbBack">返回列表</button>' }) + '</div>';
-    }
-    var tables = detail.tables || [];
-    var lastOutput = state.db.lastOutput;
-    var html = '<div class="sm-view">';
-    html += '<div class="sm-row"><button class="sm-btn sm ghost" data-act="dbBack">' + UI.icon('arrowRight', 13) + '返回列表</button>' +
-      '<span class="sm-spacer"></span><button class="sm-btn sm" data-act="dbQueryJump" data-db="' + esc(detail.db) + '">' + UI.icon('terminal', 13) + '跳转 SQL 查询</button></div>';
-    html += '<div class="sm-card"><div class="sm-card-head">' + UI.icon('database', 15) + esc(detail.db) +
-      '<span class="sm-card-sub mono">' + esc(detail.charset) + ' / ' + esc(detail.collation) + '</span><span class="sm-spacer"></span>' +
-      UI.pill('共 ' + fmtBytes(detail.total_size), 'muted') + '</div><div class="sm-card-body">' +
-      '<div class="sm-db-detail-grid">' +
-      '<div class="sm-metric"><div class="label">表数量</div><div class="value">' + tables.length + '</div></div>' +
-      '<div class="sm-metric"><div class="label">总行数</div><div class="value">' + fmtNum(tables.reduce(function (s, t) { return s + (t.rows || 0); }, 0)) + '</div></div>' +
-      '<div class="sm-metric"><div class="label">数据大小</div><div class="value">' + fmtBytes(tables.reduce(function (s, t) { return s + (t.data_size || 0); }, 0)) + '</div></div>' +
-      '<div class="sm-metric"><div class="label">引擎</div><div class="value small-value">' + esc(Object.keys(detail.engines || {}).join(', ') || '--') + '</div></div>' +
-      '</div></div></div>';
-    if (lastOutput) {
-      html += '<div class="sm-info-box"><div class="sm-strong">最近操作：' + esc(lastOutput.action) + ' ' + esc(lastOutput.table) + '</div><div class="sm-mono" style="margin-top:3px">' + esc(lastOutput.output) + '</div></div>';
-    }
-    html += '<div class="sm-card"><div class="sm-card-head">表列表<span class="sm-card-sub">' + tables.length + ' 张表</span><span class="sm-spacer"></span>' +
-      '<span class="sm-hint">truncate 会清空数据，操作前请二次确认</span></div><div class="sm-card-body flush">' +
-      '<div class="sm-table-wrap" style="max-height:560px"><table class="sm-table"><thead><tr><th>表名</th><th>引擎</th><th class="num">行数</th><th class="num">大小</th><th>字符集</th><th>更新时间</th><th>备注</th><th>操作</th></tr></thead><tbody>' +
-      tables.map(function (table) {
-        var actions = ['optimize', 'analyze', 'check', 'truncate'].map(function (action) {
-          return '<button class="sm-btn xs' + (action === 'truncate' ? ' danger' : '') + '" data-act="dbTableAction" data-table="' + esc(table.name) + '" data-op="' + action + '">' + action + '</button>';
-        }).join('');
-        return '<tr><td class="mono">' + esc(table.name) + '</td><td>' + esc(table.engine) + '</td><td class="num">' + fmtNum(table.rows) + '</td><td class="num">' + fmtBytes(table.size) + '</td>' +
-          '<td class="small sm-muted">' + esc(table.collation) + '</td><td class="small sm-muted">' + fmtTime(table.updated) + '</td><td class="small">' + esc(table.comment || '--') + '</td>' +
-          '<td><div class="sm-row" style="gap:3px;flex-wrap:wrap">' + actions + '</div></td></tr>';
-      }).join('') + '</tbody></table></div></div></div></div>';
-    return html;
-  }
-
-  function sqlResultHTML() {
-    var query = state.db.query;
-    if (query.error) return UI.errorBox(query.error, 'SQL 执行失败');
-    if (!query.result) {
-      return UI.empty({
-        icon: UI.icon('terminal', 28),
-        title: '输入只读 SQL 后执行',
-        text: '支持 SELECT / SHOW / EXPLAIN / DESC，结果默认最多返回 200 行；写操作请到「数据库」页或使用命令行。',
-        actions: '<button class="sm-btn sm" data-act="dbQuerySample" data-sql="SELECT VERSION();">执行示例 SELECT VERSION()</button>'
-      });
-    }
-    var result = query.result;
-    var columns = result.columns || [];
-    var rows = result.rows || [];
-    return '<div class="sm-sql-meta" style="margin-bottom:8px"><span>返回 <b>' + result.row_count + '</b> 行</span><span>耗时 <b>' + result.elapsed_ms + ' ms</b></span>' +
-      (result.truncated ? UI.pill('结果已截断', 'warn') : UI.pill('完整结果', 'ok')) +
-      '<span class="sm-mono sm-ellipsis" title="' + esc(result.statement || '') + '" style="max-width:420px">' + esc(result.statement || '') + '</span></div>' +
-      '<div class="sm-table-wrap sm-sql-result"><table class="sm-table"><thead><tr>' + columns.map(function (col) { return '<th>' + esc(col) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (row) {
-        return '<tr>' + row.map(function (cell) {
-          if (cell === null) return '<td class="sm-muted mono">NULL</td>';
-          return '<td class="mono">' + esc(cell) + '</td>';
-        }).join('') + '</tr>';
-      }).join('') + '</tbody></table></div>';
-  }
-
-  function dbQueryHTML() {
-    var data = databaseData();
-    var dbNames = ((data.list && data.list.databases) || []).filter(function (db) { return !db.system; }).map(function (db) { return db.name; });
-    var query = state.db.query;
-    var dbOptions = [{ value: '', label: '不指定数据库（使用全限定名）' }].concat(dbNames.map(function (name) { return { value: name, label: name }; }));
-    return '<div class="sm-view">' +
-      '<div class="sm-row"><button class="sm-btn sm ghost" data-act="dbBack">' + UI.icon('arrowRight', 13) + '返回列表</button><span class="sm-spacer"></span>' +
-      '<span class="sm-hint">查询台只允许只读语句，防止误操作。</span></div>' +
-      '<div class="sm-sql-layout"><div style="display:flex;flex-direction:column;gap:12px">' +
-      card('SQL 查询',
-        '<div class="sm-form-grid" style="grid-template-columns:1fr 160px;margin-bottom:8px">' +
-        '<div class="sm-field"><label>数据库</label>' + selectHtml(dbOptions, query.db, 'id="smSqlDb"') + '</div>' +
-        '<div class="sm-field"><label>最大返回行数</label><input class="sm-input" id="smSqlLimit" inputmode="numeric" placeholder="1-5000" value="' + esc(query.limit) + '"></div>' +
-        '</div>' +
-        '<div class="sm-field"><label>SQL</label><textarea class="sm-input sm-sql-editor" id="smSqlText" placeholder="SELECT * FROM app_prod.users LIMIT 100;">' + esc(query.sql) + '</textarea></div>' +
-        '<div class="sm-row" style="margin-top:8px"><button class="sm-btn primary" data-act="dbQueryRun">' + UI.icon('play', 13) + (query.running ? '执行中…' : '执行') + '</button>' +
-        '<button class="sm-btn" data-act="dbQueryClear">清空</button><span class="sm-hint">快捷键 Ctrl + Enter 执行</span></div>',
-        '<span class="sm-card-sub">只读</span>') +
-      card('查询结果', sqlResultHTML()) +
-      '</div>' +
-      card('只读查询说明',
-        '<div class="sm-sql-help">' +
-        '<div class="sm-hint">允许的语句：SELECT / SHOW / EXPLAIN / DESC / DESCRIBE / WITH。检测到 INSERT、UPDATE、DELETE、DROP、ALTER 等关键字会被拒绝。</div>' +
-        '<button class="sm-btn sm" data-act="dbQuerySample" data-sql="SELECT VERSION();">SELECT VERSION()</button>' +
-        '<button class="sm-btn sm" data-act="dbQuerySample" data-sql="SHOW DATABASES;">SHOW DATABASES</button>' +
-        '<button class="sm-btn sm" data-act="dbQuerySample" data-sql="SHOW PROCESSLIST;">SHOW PROCESSLIST</button>' +
-        '<button class="sm-btn sm" data-act="dbQuerySample" data-sql="SHOW VARIABLES;">SHOW VARIABLES</button>' +
-        '<div class="sm-hint">美化建议：为常用查询保存到「数据库」页的库详情里，便于每次复用。</div></div>') +
-      '</div></div>';
-  }
-
-  Views.database = {
-    needsVersion: true,
-    load: function () {
-      var ver = state.current;
-      return Promise.all([req('db_list', { ver: ver }), req('db_charsets')]).then(function (results) {
-        var list = need(results[0], '数据库列表');
-        state.data.database = { list: list, charsets: results[1].ok ? results[1].data : { charsets: [], collations: [] } };
-        if (state.db.sub === 'detail' && state.db.detail) {
-          var db = state.db.detail.db;
-          return api('db_detail', { ver: ver, db: db }).then(function (detail) { state.db.detail = detail; });
-        }
-      });
-    },
-    render: function () {
-      if (state.db.sub === 'detail') return dbDetailHTML();
-      if (state.db.sub === 'query') return dbQueryHTML();
-      return dbListHTML();
-    }
-  };
   // ---------------------------------------------------------------- 用户与权限
   function userData() { return state.data.user || {}; }
   function catalog() {
@@ -5883,178 +5711,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     }
   };
 
-  // ---------------------------------------------------------------- 备份
-  function backupData() { return state.data.backup || {}; }
-  function backupScopeText(backup) {
-    var databases = backup.databases;
-    if (!databases || databases === 'all' || (Array.isArray(databases) && (!databases.length || databases.indexOf('*') >= 0))) return '所有库';
-    if (Array.isArray(databases)) return databases.join(', ');
-    return String(databases);
-  }
-  function openBackupSchedule() {
-    api('backup_schedule', { ver: state.current }).then(function (data) {
-      var schedule = data.schedule || {};
-      var dialog = UI.modal({
-        title: '备份计划',
-        body: '<div class="sm-form-grid">' +
-          '<div class="sm-field"><label>启用计划</label>' + UI.checkbox({ attrs: 'id="smSchEnabled"', checked: !!schedule.enabled, label: '每天自动备份' }) + '</div>' +
-          '<div class="sm-field"><label>cron 表达式</label><input class="sm-input sm-mono" id="smSchCron" value="' + esc(schedule.cron || '30 3 * * *') + '"><span class="sm-inline-msg" id="smSchCronMsg"></span></div>' +
-          '<div class="sm-field"><label>保留份数</label><input class="sm-input" inputmode="numeric" id="smSchKeep" value="' + esc(schedule.keep || 7) + '"></div>' +
-          '<div class="sm-field"><label>备份类型</label>' + selectHtml([{ value: 'logical', label: '逻辑备份（mysqldump）' }, { value: 'physical', label: '物理备份（xtrabackup）' }], schedule.type || 'logical', 'id="smSchType"') + '</div>' +
-          '<div class="sm-field span-2"><label>备份范围</label>' + selectHtml([{ value: 'all', label: '所有数据库' }], 'all', 'id="smSchDatabases"') + '<span class="sm-hint">计划任务固定备份全部业务库；单库备份请使用「立即备份」。</span></div>' +
-          '<div class="sm-field span-2"><span class="sm-hint">上次执行：' + (schedule.last_run ? fmtTs(schedule.last_run) : '从未') + ' · 下次执行：' + (schedule.next_run ? fmtTs(schedule.next_run) : '未排期') + '</span></div>' +
-          '</div>',
-        foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary" id="smSchSave">保存计划</button>'
-      });
-      dialog.q('#smSchSave').addEventListener('click', function () {
-        var payload = {
-          ver: state.current,
-          enabled: dialog.q('#smSchEnabled').checked ? '1' : '0',
-          cron: (dialog.q('#smSchCron').value || '').trim(),
-          keep: dialog.q('#smSchKeep').value,
-          type: dialog.q('#smSchType').value,
-          databases: ''
-        };
-        api('backup_schedule', payload).then(function (result) {
-          if (!result.cron_valid) { UI.toast(result.error || 'cron 表达式不合法', 'err'); return; }
-          dialog.close();
-          UI.toast('备份计划已保存', 'ok');
-        }).catch(function (error) { UI.toast(error.message || '保存失败', 'err'); });
-      });
-    }).catch(function (error) { UI.toast('读取备份计划失败：' + (error.message || error), 'err'); });
-  }
-
-  function openRestore(file) {
-    var backup = null;
-    ((backupData().list && backupData().list.backups) || []).forEach(function (item) { if (item.file === file) backup = item; });
-    var dialog = UI.modal({
-      title: '恢复备份',
-      body: '<div class="sm-code">' + esc(file) + '</div>' +
-        '<div class="sm-warn-box" style="margin-top:10px">恢复会覆盖同名库的数据。若要恢复到新库，请填写目标库名并勾选「先删除目标库」以清空旧库。</div>' +
-        '<div class="sm-form-grid" style="margin-top:10px">' +
-        '<div class="sm-field"><label>目标库（可选）</label><input class="sm-input sm-mono" id="smRestoreDb" placeholder="留空则恢复到原库名"></div>' +
-        '<div class="sm-field"><label>恢复选项</label>' + UI.checkbox({ attrs: 'id="smRestoreDrop"', label: '先删除目标库（不可恢复）' }) + '</div>' +
-        '</div>',
-      foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary danger" id="smRestoreSubmit">开始恢复</button>'
-    });
-    void backup;
-    dialog.q('#smRestoreSubmit').addEventListener('click', function () {
-      var target = (dialog.q('#smRestoreDb').value || '').trim();
-      var dropFirst = dialog.q('#smRestoreDrop').checked;
-      if (dropFirst && !target) { UI.toast('勾选「先删除目标库」时必须填写目标库名', 'warn'); return; }
-      api('backup_restore', { ver: state.current, file: file, target_db: target, drop_first: dropFirst ? '1' : '0' }).then(function (result) {
-        dialog.close();
-        state.backup.jobId = result.job_id;
-        UI.toast('恢复任务已提交', 'ok');
-        refreshJobBadge();
-        switchTab('backup', { force: true });
-      }).catch(function (error) { UI.toast(error.message || '提交失败', 'err'); });
-    });
-  }
-
-  Views.backup = {
-    needsVersion: true,
-    load: function () {
-      return Promise.all([
-        req('backup_list', { ver: state.current }),
-        req('backup_policy'),
-        req('db_list', { ver: state.current })
-      ]).then(function (results) {
-        var list = need(results[0], '备份列表');
-        var policy = need(results[1], '备份策略');
-        state.data.backup = { list: list, policy: policy, dbs: results[2].ok ? results[2].data.databases || [] : [] };
-      });
-    },
-    render: function () {
-      var data = backupData();
-      var payload = data.list || { backups: [], total_size: 0, dir: '' };
-      var policy = data.policy || { defaults: {}, limits: {} };
-      var defaults = policy.defaults || {};
-      var backups = (payload.backups || []).slice();
-      var filter = state.backup.filter || 'all';
-      if (filter !== 'all') backups = backups.filter(function (b) { return b.type === filter; });
-      var dbs = data.dbs || [];
-      var selectedType = state.backup.type || defaults.type || 'logical';
-      var html = '<div class="sm-view">';
-      html += '<div class="sm-backup-grid"><div style="display:flex;flex-direction:column;gap:12px">';
-      html += '<div class="sm-card"><div class="sm-card-head">备份文件<span class="sm-card-sub">' + (payload.backups || []).length + ' 份 · 共 ' + fmtBytes(payload.total_size) + '</span><span class="sm-spacer"></span>' +
-        '<button class="sm-btn xs ghost" data-act="backupSchedule">计划设置</button></div>' +
-        '<div class="sm-card-body flush"><div class="sm-toolbar" style="padding:10px 12px">' +
-        '<div class="sm-chips">' +
-        ['all', 'logical', 'physical'].map(function (type) {
-          var label = { all: '全部', logical: '逻辑', physical: '物理' }[type];
-          return '<button class="sm-chip' + (filter === type ? ' active' : '') + '" data-act="backupFilter" data-type="' + type + '">' + label + '</button>';
-        }).join('') + '</div><span class="sm-spacer"></span>' +
-        '<span class="sm-hint mono">' + esc(payload.dir || '') + '</span>' +
-        '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button></div>' +
-        '<div class="sm-table-wrap" style="max-height:440px">';
-      if (!(payload.backups || []).length) {
-        html += '<div class="sm-table-empty">还没有备份文件，点击右侧「立即备份」创建第一份。</div>';
-      } else if (!backups.length) {
-        html += '<div class="sm-table-empty">该类型下没有备份文件</div>';
-      } else {
-        html += '<table class="sm-table"><thead><tr><th>文件</th><th>类型</th><th>范围</th><th class="num">大小</th><th>时间</th><th>校验</th><th>操作</th></tr></thead><tbody>' +
-          backups.map(function (backup) {
-            return '<tr><td><div class="mono sm-ellipsis" style="max-width:280px" title="' + esc(backup.file) + '">' + esc(backup.file) + '</div>' +
-              '<div class="sm-muted" style="font-size:10.5px">' + esc(backup.note || '') + '</div></td>' +
-              '<td class="small">' + UI.pill(backup.type === 'physical' ? '物理' : '逻辑', backup.type === 'physical' ? 'violet' : 'info') + '</td>' +
-              '<td class="small">' + esc(backupScopeText(backup)) + '</td>' +
-              '<td class="num">' + fmtBytes(backup.size) + '</td><td class="small sm-muted">' + fmtTime(backup.created_at) + '<br>' + backup.age_hours + ' 小时前</td>' +
-              '<td>' + (backup.verified ? UI.pill('已验证', 'ok') : UI.pill('未校验', 'warn')) + '</td>' +
-              '<td><div class="sm-row" style="gap:4px;flex-wrap:wrap">' +
-              '<button class="sm-btn xs" data-act="backupRestore" data-file="' + esc(backup.file) + '">恢复</button>' +
-              '<button class="sm-btn xs" data-act="backupVerify" data-file="' + esc(backup.file) + '">校验</button>' +
-              '<button class="sm-btn xs danger" data-act="backupDelete" data-file="' + esc(backup.file) + '">删除</button>' +
-              '</div></td></tr>';
-          }).join('') + '</tbody></table>';
-      }
-      html += '</div></div></div>';
-      if (state.backup.jobId) {
-        html += '<div id="smBackupJob"></div>';
-      }
-      html += '</div><div class="sm-backup-side">';
-      html += card('立即备份',
-        '<div class="sm-field" style="margin-bottom:10px"><label>备份方式</label><div class="sm-seg">' +
-        '<button class="' + (selectedType === 'logical' ? 'active' : '') + '" data-act="backupType" data-type="logical">逻辑备份</button>' +
-        '<button class="' + (selectedType === 'physical' ? 'active' : '') + '" data-act="backupType" data-type="physical">物理备份</button></div>' +
-        '<span class="sm-hint">逻辑备份可单库恢复；物理备份速度快、要求 InnoDB。</span></div>' +
-        '<div class="sm-field" style="margin-bottom:10px"><label>备份范围</label>' +
-        UI.checkbox({ attrs: 'id="smBackupAll"', checked: true, label: '所有数据库' }) +
-        '<div class="sm-check-row" id="smBackupDbs" style="margin-top:4px;max-height:140px;overflow:auto">' +
-        (dbs.filter(function (db) { return !db.system; }).map(function (db) {
-          return UI.checkbox({ attrs: 'data-backup-db="' + esc(db.name) + '"', disabled: true, label: '<span class="small mono">' + esc(db.name) + '</span>' });
-        }).join('') || '<span class="sm-hint">没有可选业务库</span>') + '</div></div>' +
-        '<div class="sm-field" style="margin-bottom:10px"><label>备注</label><input class="sm-input" id="smBackupNote" placeholder="例如：上线前手动备份"></div>' +
-        '<div class="sm-row" style="margin-bottom:10px;flex-wrap:wrap">' + UI.checkbox({ attrs: 'id="smBackupCompress"', checked: true, label: '压缩（gzip）' }) +
-        UI.checkbox({ attrs: 'id="smBackupLock"', label: '锁表一致性快照' }) + '</div>' +
-        '<div class="sm-hint" style="margin-bottom:10px">默认计划：' + esc(defaults.cron || '--') + ' · 保留 ' + esc(defaults.keep || 7) + ' 份 · 自动清理 ' + esc(defaults.retention_days || 30) + ' 天</div>' +
-        '<button class="sm-btn primary" style="width:100%" data-act="backupStart">' + UI.icon('backup', 13) + '立即备份</button>',
-        '<span class="sm-card-sub">' + fmtBytes((policy.limits || {}).free_bytes) + ' 可用</span>') +
-      '</div></div></div>';
-      return html;
-    },
-    afterRender: function () {
-      var all = $('#smBackupAll');
-      if (all) {
-        all.addEventListener('change', function () {
-          $$('[data-backup-db]').forEach(function (input) { input.disabled = all.checked; if (all.checked) input.checked = false; });
-        });
-      }
-      if (state.backup.jobId) {
-        var box = $('#smBackupJob');
-        if (box) {
-          mountJobPanel(box, state.backup.jobId, '备份 / 恢复任务', function () {
-            state.backup.jobId = '';
-            afterJobDone();
-          });
-        }
-      }
-    },
-    onJobDone: function () {
-      state.backup.jobId = '';
-      if (state.tab === 'backup') switchTab('backup', { force: true });
-    }
-  };
   // ---------------------------------------------------------------- 配置
   function configData() { return state.data.config || {}; }
   function pendingId(section, key) { return section + '||' + key; }
@@ -6154,6 +5810,7 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
       '</div>' +
       '<div class="sm-cnf-val"><input id="' + inputId + '" class="sm-mono" data-cnf-section="' + esc(section) + '" data-cnf-key="' + esc(row.key) + '" data-cnf-orig="' + esc(row.value) + '" value="' + esc(value) + '"' + (removed ? ' disabled' : '') + '></div>' +
       '<div class="row-act">' +
+      (pending && !removed && !pending.added && changed ? UI.pill('待保存', 'warn') : '') +
       '<button class="sm-btn xs' + (removed ? '' : ' ghost') + '" data-act="cnfMarkRemove" data-section="' + esc(section) + '" data-key="' + esc(row.key) + '" data-remove="' + (removed ? '0' : '1') + '">' + (removed ? '撤销' : '删除') + '</button></div>' +
       (open && kb ? cnfKbDetail(row.key, section) : '') +
       '</div>';
@@ -6210,12 +5867,14 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     var checks = (diag.checks || []).map(function (check) {
       var level = check.level === 'risk' ? 'err' : (check.level === 'warn' ? 'warn' : 'ok');
       var fix = check.fix;
+      var fixValue = fix && fix.key ? humanizeCnfValue(fix.key, fix.value) : '';
+      var fixMeta = fix && fix.exists === true ? '修改现有项' : (fix && fix.exists === false ? '新增项' : '');
       return '<div class="sm-diag-row"><div class="sm-diag-main"><div class="sm-diag-title">' +
         UI.pill({ ok: '正常', warn: '建议', risk: '风险' }[check.level] || check.level, level) + esc(check.title) + '</div>' +
         '<div class="sm-diag-detail">' + esc(check.detail || '') + '</div>' +
-        (fix && fix.key ? '<div class="sm-diag-fix">建议：' + esc(fix.key) + ' = ' + esc(fix.value) + '（' + esc(fix.reason || '') + '）</div>' : '') +
+        (fix && fix.key ? '<div class="sm-diag-fix">建议：' + esc(fix.key) + ' = ' + esc(fixValue) + (fixMeta ? '（' + fixMeta + '）' : '') + '（' + esc(fix.reason || '') + '）</div>' : '') +
         '</div>' +
-        (fix && fix.key ? '<button class="sm-btn xs" data-act="cnfFix" data-key="' + esc(fix.key) + '" data-value="' + esc(fix.value) + '">填入</button>' : '') +
+        (fix && fix.key ? '<button class="sm-btn xs" data-act="cnfFix" data-key="' + esc(fix.key) + '" data-value="' + esc(fixValue) + '" data-section="' + esc(fix.section || '[mysqld]') + '" data-exists="' + (fix.exists === true ? '1' : (fix.exists === false ? '0' : '')) + '">填入</button>' : '') +
         '</div>';
     }).join('');
     return '<div class="sm-diag-score"><div id="smConfigScore" class="sm-chart"></div><div><div class="sm-row"><span class="sm-stat">' + (diag.score == null ? '--' : diag.score) + '</span><span class="sm-muted">/ 100 配置健康分</span></div>' +
@@ -6848,119 +6507,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     });
   }
 
-  function openCreateDb() {
-    var data = databaseData();
-    var charsets = (data.charsets && data.charsets.charsets) || [];
-    var collations = (data.charsets && data.charsets.collations) || [];
-    var charsetOptions = charsets.map(function (item) { return { value: item.name, label: item.name + '（maxlen ' + item.maxlen + '）' }; });
-    if (!charsetOptions.length) charsetOptions = [{ value: 'utf8mb4', label: 'utf8mb4' }];
-    var dialog = UI.modal({
-      title: '新建数据库',
-      body: '<div class="sm-form-grid">' +
-        '<div class="sm-field span-2"><label>数据库名<span class="req">*</span></label><input class="sm-input sm-mono" id="smNewDbName" placeholder="app_prod" autocomplete="off"><span class="sm-hint">只能包含字母、数字与下划线，长度 1~64。</span></div>' +
-        '<div class="sm-field"><label>字符集</label>' + selectHtml(charsetOptions, 'utf8mb4', 'id="smNewDbCharset"') + '</div>' +
-        '<div class="sm-field"><label>排序规则</label>' + selectHtml([{ value: '', label: '请选择字符集' }], '', 'id="smNewDbCollation"') + '</div>' +
-        '</div>',
-      foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary" id="smNewDbSubmit">创建数据库</button>'
-    });
-    var charsetSelect = dialog.q('#smNewDbCharset');
-    var collationSelect = dialog.q('#smNewDbCollation');
-    var fillCollations = function () {
-      var charset = charsetSelect.value;
-      var list = collations.filter(function (item) { return item.charset === charset; });
-      if (!list.length) list = [{ name: charset + '_general_ci', charset: charset, is_default: true }];
-      UI.setSelectOptions(collationSelect, list.map(function (item) {
-        return { value: item.name, label: item.name + (item.is_default ? '（默认）' : '') };
-      }), ((list.filter(function (item) { return item.is_default; })[0] || list[0] || {}).name) || '');
-    };
-    charsetSelect.addEventListener('change', fillCollations);
-    fillCollations();
-    dialog.q('#smNewDbSubmit').addEventListener('click', function () {
-      var name = (dialog.q('#smNewDbName').value || '').trim();
-      if (!/^[A-Za-z0-9_]{1,64}$/.test(name)) { UI.toast('库名只能包含字母、数字和下划线', 'warn'); return; }
-      api('db_create', {
-        ver: state.current, name: name,
-        charset: charsetSelect.value, collation: collationSelect.value
-      }).then(function () {
-        dialog.close();
-        UI.toast('数据库 ' + name + ' 已创建', 'ok');
-        reloadVersionsAndTab();
-      }).catch(toastError);
-    });
-  }
-
-  function openDropDb(name) {
-    UI.confirm({
-      title: '删除数据库 ' + name,
-      html: '将执行 <span class="mono">DROP DATABASE `' + esc(name) + '`</span>，库内所有表与数据都会被删除，且无法撤销。',
-      note: '请确认已有可用备份。删除前建议先创建一次手动备份。',
-      danger: true,
-      okText: '永久删除',
-      input: { label: '输入库名 ' + name + ' 确认', placeholder: name, expect: name, required: true }
-    }).then(function (value) {
-      if (!value) return;
-      api('db_drop', { ver: state.current, name: name, confirm: value }).then(function () {
-        UI.toast('数据库 ' + name + ' 已删除', 'ok');
-        state.db.sub = 'list';
-        reloadVersionsAndTab();
-      }).catch(toastError);
-    });
-  }
-
-  function runSqlQuery() {
-    var textarea = $('#smSqlText');
-    var dbSelect = $('#smSqlDb');
-    var limitInput = $('#smSqlLimit');
-    var sql = textarea ? textarea.value : state.db.query.sql;
-    var db = dbSelect ? dbSelect.value : state.db.query.db;
-    var limit = limitInput ? Number(limitInput.value) || 200 : state.db.query.limit;
-    state.db.query.sql = sql;
-    state.db.query.db = db;
-    state.db.query.limit = limit;
-    if (!sql.trim()) { UI.toast('请输入 SQL', 'warn'); return; }
-    if (!/^(SELECT|SHOW|EXPLAIN|DESC|DESCRIBE|WITH)\b/i.test(sql.trim())) {
-      UI.toast('查询台只允许只读语句（SELECT / SHOW / EXPLAIN / DESC / WITH）', 'err');
-      return;
-    }
-    state.db.query.running = true;
-    state.db.query.error = null;
-    renderTab();
-    api('sql_query', { ver: state.current, sql: sql, db: db, limit: limit }).then(function (result) {
-      state.db.query.result = result;
-      state.db.query.error = null;
-      state.db.query.running = false;
-      renderTab();
-    }).catch(function (error) {
-      state.db.query.result = null;
-      state.db.query.error = error.message || String(error);
-      state.db.query.running = false;
-      renderTab();
-    });
-  }
-
-  function openTableAction(table, action) {
-    var detail = state.db.detail || {};
-    var isDanger = action === 'truncate';
-    var dialog = UI.confirm({
-      title: '表操作 · ' + action,
-      html: '对 <span class="mono">' + esc(detail.db) + '.' + esc(table) + '</span> 执行 <b>' + action + '</b>。' +
-        (isDanger ? '<div class="sm-warn-box" style="margin-top:10px">TRUNCATE 会立即清空该表全部数据，且不能回滚。</div>' : ''),
-      danger: isDanger,
-      okText: isDanger ? '清空表' : '执行',
-      input: isDanger ? { label: '输入表名 ' + table + ' 确认', placeholder: table, expect: table, required: true } : null
-    });
-    dialog.then(function (value) {
-      if (value === null || value === false) return;
-      api('table_action', { ver: state.current, db: detail.db, table: table, action: action, confirm: isDanger ? table : '' }).then(function (result) {
-        state.db.lastOutput = { action: action, table: table, output: result.output || '' };
-        UI.toast(action + ' 完成', 'ok');
-        api('db_detail', { ver: state.current, db: detail.db }).then(function (fresh) {
-          state.db.detail = fresh;
-          renderTab();
-        }).catch(function () { renderTab(); });
-      }).catch(toastError);
-    });
-  }
   // ---------------------------------------------------------------- 配置动作
   function openSaveDiff() {
     var changes = pendingList().filter(function (item) {
@@ -7052,32 +6598,77 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     });
   }
 
-  function applyDiagnoseFix(key, value) {
+  // 参数名规范化：统一小写 + 下划线转连字符（只用于匹配，不改变已有行的原始拼写）
+  function normalizeCnfKey(key) {
+    return String(key == null ? '' : key).trim().toLowerCase().replace(/_/g, '-');
+  }
+  // 纯字节数（且参数是容量类）转人类可读；已有 37G / 64M 这类值原样保留
+  function humanizeCnfValue(key, value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!/^\d+$/.test(text)) return text;
+    if (!/-(size|capacity|log-file-size)$/.test(normalizeCnfKey(key))) return text;
+    var bytes = Number(text);
+    if (!isFinite(bytes) || bytes <= 0) return text;
+    var g = bytes / 1073741824;
+    if (g >= 1) return (Math.round(g * 10) / 10) + 'G';
+    var m = bytes / 1048576;
+    if (m >= 1) return Math.round(m) + 'M';
+    var k = bytes / 1024;
+    if (k >= 1) return Math.round(k) + 'K';
+    return text;
+  }
+  function findCnfRow(sections, preferredSection, key) {
+    var wanted = normalizeCnfKey(key);
+    var order = [];
+    if (preferredSection) order.push(preferredSection);
+    Object.keys(sections || {}).forEach(function (name) { if (order.indexOf(name) < 0) order.push(name); });
+    for (var i = 0; i < order.length; i++) {
+      var rows = sections[order[i]] || [];
+      for (var j = 0; j < rows.length; j++) {
+        if (normalizeCnfKey(rows[j].key) === wanted) return { section: order[i], row: rows[j] };
+      }
+    }
+    return null;
+  }
+  function applyDiagnoseFix(fixOrKey, fallbackValue) {
+    var fix = (fixOrKey && typeof fixOrKey === 'object') ? fixOrKey : { key: fixOrKey, value: fallbackValue };
+    var rawKey = String(fix.key || '').trim();
+    if (!rawKey) { UI.toast('建议缺少参数名', 'warn'); return; }
+    var value = humanizeCnfValue(rawKey, fix.value == null ? '' : fix.value);
     var cnf = configData().cnf || {};
     var sections = cnf.sections || {};
-    var foundSection = null;
-    Object.keys(sections).forEach(function (section) {
-      (sections[section] || []).forEach(function (row) {
-        if (row.key === key) foundSection = section;
-      });
-    });
-    var section = foundSection || '[mysqld]';
+    var preferredSection = fix.section || '[mysqld]';
+    var found = findCnfRow(sections, preferredSection, rawKey);
+    // 后端 exists 字段优先；旧数据没有 exists 时按实际查找结果判断
+    var expectsExisting = fix.exists === true || fix.exists === '1' || fix.exists === 1;
+    var exists = fix.exists === undefined || fix.exists === null || fix.exists === ''
+      ? !!found
+      : (expectsExisting && !!found);
+    var section = found ? found.section : preferredSection;
+    var key = found ? found.row.key : (normalizeCnfKey(rawKey) || rawKey);
     var id = pendingId(section, key);
     var existing = state.config.pending[id];
+    var orig = found ? found.row.value : (existing && !existing.added ? existing.orig : '');
+    if (!found && exists) {
+      // 后端声明已存在但当前文件没找到（数据可能过期）：不静默丢弃，按新增处理
+      exists = false;
+    }
+    if (exists && !existing && String(value) === String(orig)) {
+      UI.toast(key + ' 当前已是建议值，无需修改', 'info');
+      return;
+    }
     state.config.pending[id] = {
-      section: section, key: key, value: value,
-      orig: existing ? existing.orig : (foundSection ? findByKey(sections, section, key) : ''),
+      section: section,
+      key: key,
+      value: value,
+      orig: existing && existing.orig !== '' ? existing.orig : orig,
       remove: false,
-      added: !foundSection
+      added: !exists
     };
     state.config.open[section] = true;
-    UI.toast('已填入待保存：' + key + ' = ' + value, 'ok');
+    if (exists) UI.toast('已填入待保存（修改 ' + key + '）', 'ok');
+    else UI.toast('已加入待保存（新增 ' + key + ' = ' + value + '）', 'ok');
     renderTab();
-  }
-  function findByKey(sections, section, key) {
-    var rows = sections[section] || [];
-    for (var i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i].value;
-    return '';
   }
 
   function applyProfile(profileId) {
@@ -7209,39 +6800,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     });
   }
 
-  function startBackup() {
-    var all = $('#smBackupAll');
-    var allChecked = all ? all.checked : true;
-    var selected = [];
-    $$('[data-backup-db]').forEach(function (input) { if (input.checked) selected.push(input.getAttribute('data-backup-db')); });
-    if (!allChecked && !selected.length) { UI.toast('请至少选择一个数据库，或勾选所有数据库', 'warn'); return; }
-    var type = state.backup.type || 'logical';
-    var note = ($('#smBackupNote') || {}).value || '';
-    var compress = !!(($('#smBackupCompress') || {}).checked);
-    var lock = !!(($('#smBackupLock') || {}).checked);
-    UI.confirm({
-      title: '开始备份 MySQL ' + state.current,
-      html: UI.kv('类型', type === 'physical' ? '物理备份' : '逻辑备份') +
-        UI.kv('范围', allChecked ? '所有数据库' : selected.join(', ')) +
-        UI.kv('压缩', compress ? '是' : '否') +
-        UI.kv('备注', esc(note || '--')),
-      note: type === 'physical' ? '物理备份要求 InnoDB 引擎，备份期间不要执行 DDL。' : '逻辑备份通过 mysqldump 导出，锁表选项会影响写入。',
-      okText: '开始备份'
-    }).then(function (ok) {
-      if (!ok) return;
-      api('backup_start', {
-        ver: state.current, type: type,
-        databases: allChecked ? '' : selected.join(','),
-        note: note, compress: compress ? '1' : '0', lock_tables: lock ? '1' : '0'
-      }).then(function (result) {
-        state.backup.jobId = result.job_id;
-        UI.toast('备份任务已提交', 'ok');
-        refreshJobBadge();
-        switchTab('backup', { force: true });
-      }).catch(toastError);
-    });
-  }
-
   var Actions = {
     refresh: function () {
       loadVersions().catch(function () {}).then(function () { reloadCurrent(); });
@@ -7320,46 +6878,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     uninstall: function (el) { openUninstall(el.getAttribute('data-ver')); },
     serviceAction: function (el) { doServiceAction(el.getAttribute('data-do')); },
     killProcess: function (el) { killProcess(el.getAttribute('data-id')); },
-    dbCreate: function () { openCreateDb(); },
-    dbDrop: function (el) { openDropDb(el.getAttribute('data-db')); },
-    dbDetail: function (el) {
-      var name = el.getAttribute('data-db');
-      if (!busy(el, '读取中…')) return;
-      api('db_detail', { ver: state.current, db: name }).then(function (detail) {
-        state.db.detail = detail;
-        state.db.sub = 'detail';
-        state.db.lastOutput = null;
-        renderTab();
-      }).catch(function (error) { idle(el); toastError(error); });
-    },
-    dbBack: function () {
-      state.db.sub = 'list';
-      state.db.detail = null;
-      state.db.lastOutput = null;
-      renderTab();
-    },
-    dbQueryJump: function (el) {
-      var db = el.getAttribute('data-db') || '';
-      state.db.sub = 'query';
-      state.db.query.db = db;
-      state.db.query.error = null;
-      if (!state.db.query.sql) state.db.query.sql = db ? 'SHOW TABLES;' : 'SELECT VERSION();';
-      renderTab();
-    },
-    dbTableAction: function (el) { openTableAction(el.getAttribute('data-table'), el.getAttribute('data-op')); },
-    dbQueryRun: function () { runSqlQuery(); },
-    dbQueryClear: function () {
-      state.db.query.sql = '';
-      state.db.query.result = null;
-      state.db.query.error = null;
-      renderTab();
-    },
-    dbQuerySample: function (el) {
-      state.db.query.sql = el.getAttribute('data-sql') || '';
-      state.db.query.error = null;
-      renderTab();
-      runSqlQuery();
-    },
     userCreate: function () { openCreateUser(); },
     userGrants: function (el) { openUserGrants(el.getAttribute('data-user'), el.getAttribute('data-host')); },
     userPassword: function (el) { openUserPassword(el.getAttribute('data-user'), el.getAttribute('data-host')); },
@@ -7407,54 +6925,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     },
     grantPrivs: function (el) { applyGrant(el, true); },
     revokePrivs: function (el) { applyGrant(el, false); },
-    backupStart: function () { startBackup(); },
-    backupType: function (el) {
-      state.backup.type = el.getAttribute('data-type');
-      renderTab();
-    },
-    backupFilter: function (el) {
-      state.backup.filter = el.getAttribute('data-type');
-      renderTab();
-    },
-    backupRestore: function (el) { openRestore(el.getAttribute('data-file')); },
-    backupVerify: function (el) {
-      var file = el.getAttribute('data-file');
-      if (!busy(el, '校验中…')) return;
-      api('backup_verify', { ver: state.current, file: file }).then(function (result) {
-        idle(el);
-        UI.modal({
-          title: '备份校验结果',
-          narrow: true,
-          body: '<div class="sm-code">' + esc(file) + '</div>' +
-            UI.kv('结果', result.ok ? UI.pill('通过', 'ok') : UI.pill('失败', 'err')) +
-            UI.kv('大小', fmtBytes(result.size)) +
-            UI.kv('表数量', String(result.tables == null ? '--' : result.tables)) +
-            UI.kv('sha256', esc(result.sha256 || '--'), true) +
-            UI.kv('耗时', (result.elapsed_ms || 0) + ' ms') +
-            (result.error ? '<div class="sm-error-box" style="margin-top:8px">' + esc(result.error) + '</div>' : ''),
-          foot: '<button class="sm-btn" data-close>关闭</button>'
-        });
-        reloadCurrent();
-      }).catch(function (error) { idle(el); toastError(error); });
-    },
-    backupDelete: function (el) {
-      var file = el.getAttribute('data-file');
-      UI.confirm({
-        title: '删除备份文件',
-        html: '将删除 <span class="mono">' + esc(file) + '</span>，删除后无法恢复。',
-        note: '如果这是最后一份可用备份，请先创建新的备份。',
-        danger: true,
-        okText: '永久删除',
-        input: { label: '输入文件名确认', placeholder: file, expect: file, required: true }
-      }).then(function (value) {
-        if (!value) return;
-        api('backup_delete', { ver: state.current, file: file, confirm: '1' }).then(function () {
-          UI.toast('备份已删除', 'ok');
-          reloadCurrent();
-        }).catch(toastError);
-      });
-    },
-    backupSchedule: function () { openBackupSchedule(); },
     cnfToggle: function (el) {
       var section = el.getAttribute('data-section');
       state.config.open[section] = !state.config.open[section];
@@ -7508,7 +6978,15 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
       sections.forEach(function (section) { state.config.open[section] = anyClosed; });
       renderTab();
     },
-    cnfFix: function (el) { applyDiagnoseFix(el.getAttribute('data-key'), el.getAttribute('data-value')); },
+    cnfFix: function (el) {
+      var existsAttr = el.getAttribute('data-exists');
+      applyDiagnoseFix({
+        key: el.getAttribute('data-key'),
+        value: el.getAttribute('data-value'),
+        section: el.getAttribute('data-section') || '[mysqld]',
+        exists: existsAttr === '1' ? true : (existsAttr === '0' ? false : undefined)
+      });
+    },
     cnfApplyProfile: function (el) { applyProfile(el.getAttribute('data-profile')); },
     cnfRestore: function (el) { restoreSnapshot(el.getAttribute('data-id')); },
     runtimeLoad: function () { loadRuntimeVars(); },
@@ -7602,7 +7080,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
     var target = event.target;
     if (!target || !target.getAttribute) return;
     if (target.hasAttribute('data-cnf-key')) { markCnfChanged(target); return; }
-    if (target.hasAttribute('data-db-search')) { state.db.search = target.value; filterRowsFrom(target); return; }
     if (target.hasAttribute('data-user-search')) { state.user.search = target.value; filterRowsFrom(target); return; }
     if (target.hasAttribute('data-runtime-search')) { state.config.runtimeQuery = target.value; filterRowsFrom(target); return; }
     if (target.hasAttribute('data-log-query')) { state.log.query = target.value; renderLogBody(); return; }
@@ -7629,11 +7106,6 @@ window.__SM_BUILD__ = {"version":"1.1.2","hash":"e575ac7de078","built_at":"2026-
   function onKeydown(event) {
     var target = event.target;
     if (!target || !target.getAttribute) return;
-    if (target.id === 'smSqlText' && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-      event.preventDefault();
-      runSqlQuery();
-      return;
-    }
     if ((event.key === 'Enter' || event.key === ' ') && target.getAttribute('role') === 'button' &&
         !/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(target.tagName)) {
       event.preventDefault();

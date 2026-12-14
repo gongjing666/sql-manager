@@ -267,6 +267,13 @@ class UserMixin(object):
             core.db_exec(ver, 'REVOKE %s ON %s FROM %s' % (
                 ', '.join(privs), scope, self._user_literal(user, host)), timeout=15)
         except Exception as e:
+            text = str(e)
+            # 1141/1147：本来就没有这个授权。视为幂等成功，避免重复点击报错。
+            if '1141' in text or '1147' in text or 'no such grant' in text.lower():
+                core.audit('user_revoke_noop', {'ver': ver, 'user': user, 'host': host,
+                                                'db': db, 'privs': privs})
+                return self._ok({'user': user, 'host': host, 'db': db, 'privs': privs,
+                                 'noop': True}, '这些权限本就没有授予，无需回收')
             return self._err('回收失败：%s' % e)
         core.audit('user_revoke', {'ver': ver, 'user': user, 'host': host,
                                    'db': db, 'privs': privs})

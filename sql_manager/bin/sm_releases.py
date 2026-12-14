@@ -48,6 +48,49 @@ def http(url, method='GET', timeout=20):
         return resp.status, body, dict(resp.headers)
 
 
+DOWNLOADS_TMPL = 'https://cdn.mysql.com/Downloads/MySQL-{series}/{file}'
+
+
+def probe_one(series, patch):
+    """探测单个补丁：先 archives，再 Downloads（个别补丁只在后者）。"""
+    meta = core.load_data('release_series.json', {}) or {}
+    tb = meta.get('tarball') or {}
+    glibc = (tb.get('glibc') or {}).get(series) or '2.28'
+    name = (tb.get('file_template') or 'mysql-{patch}-linux-glibc{glibc}-x86_64{suffix}.tar.xz') \
+        .replace('{patch}', patch).replace('{glibc}', glibc).replace('{suffix}', '')
+    urls = [tarball(series, patch, 'full'),
+            DOWNLOADS_TMPL.replace('{series}', series).replace('{file}', name)]
+    for url in urls:
+        try:
+            status, body, _ = http(url + '.md5')
+            if status != 200 or not body:
+                continue
+            md5 = body.decode('utf-8', 'replace').strip().split()[0]
+            size = 0
+            try:
+                _, _, headers = http(url, method='HEAD')
+                size = int(headers.get('Content-Length') or 0)
+            except Exception:
+                pass
+            mini = None
+            mini_name = name.replace('.tar.xz', '-minimal.tar.xz')
+            mini_url = url.replace(name, mini_name)
+            try:
+                st2, body2, _ = http(mini_url + '.md5')
+                if st2 == 200 and body2:
+                    _, _, h2 = http(mini_url, method='HEAD')
+                    mini = {'url': mini_url, 'md5': body2.decode().strip().split()[0],
+                            'size': int(h2.get('Content-Length') or 0)}
+            except Exception:
+                mini = None
+            return {'series': series, 'patch': patch, 'date': '',
+                    'url': url, 'md5': md5, 'size': size, 'minimal': mini,
+                    'lts': series in ('8.0', '8.4', '9.7'), 'verified': True}
+        except Exception:
+            continue
+    return None
+
+
 def probe_series(series, latest_binary, max_back=12):
     '''从已知最新补丁向下探测，直到连续 3 次 404。'''
     parts = latest_binary.split('.')
@@ -58,42 +101,17 @@ def probe_series(series, latest_binary, max_back=12):
     misses = 0
     for n in range(minor_end, max(-1, minor_end - max_back) - 1, -1):
         patch = '%s.%s.%d' % (parts[0], parts[1], n)
-        url = tarball(series, patch)
-        try:
-            status, body, _ = http(url + '.md5')
-            if status != 200 or not body:
-                misses += 1
-                if misses >= 3:
-                    break
-                continue
-            misses = 0
-            md5 = body.decode('utf-8', 'replace').strip().split()[0]
-            size = 0
-            mini = None
-            try:
-                _, _, headers = http(url, method='HEAD')
-                size = int(headers.get('Content-Length') or 0)
-            except Exception:
-                pass
-            mini_url = tarball(series, patch, 'minimal')
-            try:
-                st2, body2, _ = http(mini_url + '.md5')
-                if st2 == 200 and body2:
-                    _, _, h2 = http(mini_url, method='HEAD')
-                    mini = {'url': mini_url, 'md5': body2.decode().strip().split()[0],
-                            'size': int(h2.get('Content-Length') or 0)}
-            except Exception:
-                mini = None
-            found.append({'series': series, 'patch': patch, 'date': '',
-                          'url': url, 'md5': md5, 'size': size,
-                          'minimal': mini, 'lts': series in ('8.0', '8.4', '9.7'),
-                          'verified': True})
-            log('发现 %s（%.1f MB，md5 %s…）' % (patch, size / 1048576.0, md5[:8]))
-        except Exception as e:
+        item = probe_one(series, patch)
+        if not item:
             misses += 1
-            log('探测 %s 失败：%s' % (patch, str(e)[:120]))
+            log('探测 %s 无结果（连续 %d 次）' % (patch, misses))
             if misses >= 3:
                 break
+            continue
+        misses = 0
+        found.append(item)
+        log('发现 %s（%.1f MB，md5 %s…）' % (patch, (item.get('size') or 0) / 1048576.0,
+                                              (item.get('md5') or '')[:8]))
     return found
 
 

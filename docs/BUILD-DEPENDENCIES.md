@@ -67,7 +67,7 @@ MySQL 源码 `extra/` 自带大量第三方库。以 8.4.13 为例，`extra/` �
 因此：
 
 - **必须由系统提供**：编译器、CMake、make、bison、OpenSSL 开发包、ncurses 开发包、libaio 开发包、libnuma 开发包、libtirpc 开发包 + `rpcgen`（`rpcsvc-proto` 提供）。
-- **可选（不装则用源码自带）**：zlib、zstd、lz4、ICU、libedit、libevent、curl、protobuf、mecab、fido2 等；只有在显式 `-DWITH_*=system` 时才需要对应 `-dev` 包。
+- **可选（不装则用源码自带）**：zlib、zstd、lz4、ICU、libedit、libevent、curl、protobuf、fido2 等；只有在显式 `-DWITH_*=system` 时才需要对应 `-dev` 包。**mecab 不随源码捆绑**：启用全文检索解析器时才需要系统 mecab 开发包（Oracle Debian 打包即依赖 `libmecab-dev`）。
 - **默认构建不建议开 `-DWITH_*=system`**：多一个系统依赖就多一个版本兼容风险；保持 bundled 最稳，插件只在用户明确要求“使用系统库”时启用。
 
 ## 3. Debian/Ubuntu（apt）构建依赖矩阵
@@ -90,7 +90,7 @@ MySQL 源码 `extra/` 自带大量第三方库。以 8.4.13 为例，`extra/` �
 | ICU | 可选 | `libicu-dev` | 默认 bundled；Debian 13 为 ICU 76.1 |
 | libedit | 可选 | `libedit-dev` | 默认 bundled；用 readline 时也可装 `libreadline-dev` |
 | libevent | 可选 | `libevent-dev` | 默认 bundled（X Plugin 等） |
-| mecab | 可选 | `libmecab-dev` | 全文检索解析器；Oracle Debian 包 Build-Depends 列了此项 |
+| mecab | 可选 | `libmecab-dev` | 全文检索解析器；不随源码捆绑，Oracle Debian 包 Build-Depends 列了此项 |
 | FIDO2 | 可选 | `libfido2-dev` | WebAuthn/FIDO2 客户端插件；Oracle spec 在 el8+ 要求 |
 | systemd/udev | 可选 | `libsystemd-dev`、`libudev-dev` | `-DWITH_SYSTEMD=ON` 时需要 |
 | LDAP/SASL/Kerberos | 可选 | `libldap2-dev`、`libsasl2-dev`、`libkrb5-dev` | 企业认证；Oracle Debian Build-Depends 列了 ldap/sasl |
@@ -137,7 +137,7 @@ apt-get install -y --no-install-recommends \
 | systemd/udev | `systemd`、`systemd-devel`、`libudev-devel` | spec 要求 `pkgconfig(systemd)` |
 | FIDO2 | `libfido2-devel` | el8+ |
 | 打包/调试 | `perl`、`elfutils`、`dwz`、`patchelf`、`annobin-*` | el9 的 annobin 由 gcc-toolset-12 提供 |
-| Boost | `boost-devel`（仅 8.0） | 8.4+ 用源码自带 boost，不需要 |
+| Boost | `boost-devel`（仅 8.0，且仅在用系统 Boost 时） | 8.4+ 用源码自带 boost，不需要；8.0 也可 `-DDOWNLOAD_BOOST=1` |
 
 命令示例（RHEL 8/9、Rocky、Alma、CentOS Stream）：
 
@@ -150,7 +150,7 @@ dnf install -y gcc gcc-c++ make cmake bison \
   perl elfutils dwz patchelf
 ```
 
-CentOS 7 / RHEL 7（yum）已 EOL，MySQL 8.4/9.7 的官方支持平台也不再包含 el7；只建议给存量 8.0 环境使用，且需要 `cmake3`、`devtoolset-*`。**本机是 Debian，RHEL 矩阵为计划级核对（来自 Oracle spec），未在 RHEL 实机跑完整构建。**
+CentOS 7 / RHEL 7（yum）已 EOL，不建议用于新装；只建议给存量 8.0 环境使用，且需要 `cmake3`、`devtoolset-*`。**本机是 Debian，RHEL 矩阵为计划级核对（来自 Oracle spec），未在 RHEL 实机跑完整构建。**
 
 ## 5. 发行版自动识别与“缺包即失败”
 
@@ -240,7 +240,7 @@ apt-get install -y libaio1t64 libnuma1 libtinfo6 libssl3t64 \
 |---|---|---|
 | 8.4.13 `bin/mysqld` | `libaio.so.1`、`libnuma.so.1`、`libstdc++.so.6`、`libc.so.6`；OpenSSL/protobuf 用包内 `lib/private` | 需要 `libaio1t64` + `libnuma1`；SSL/protobuf 自带 |
 | 8.4.13 `bin/mysql` | `libncurses.so.6`、`libtinfo.so.6`、`libssl.so.3`（包内 private） | 需要 `libtinfo6`（含 ncurses6） |
-| 8.0.46 `bin/mysqld` | `libaio.so.1`、`libnuma.so.1`、`libstdc++.so.6`、`libc.so.6` | 可运行 |
+| 8.0.46 `bin/mysqld` | `libaio.so.1`、`libnuma.so.1`、`libstdc++.so.6`、`libc.so.6` | 链接库齐全；本次仅验证 `--version`，未初始化数据目录 |
 | 8.0.46 `bin/mysql` | `libncurses.so.5`、`libtinfo.so.5` **not found**（Debian 13 只有 .6） | **8.0.46 minimal tarball 的客户端在 trixie 上不可直接运行**；服务端可跑，客户端请用 8.4+ 或系统客户端/全量包 |
 
 实测输出：
@@ -261,8 +261,9 @@ mysqld  Ver 8.0.46 for Linux on x86_64 (MySQL Community Server - GPL)
 - 时间：2026-12-14 13:37（Asia/Shanghai）；
 - 系统：Debian GNU/Linux 13 (trixie)，`VERSION_ID=13`，x86_64；
 - 内核/工具链：gcc 14.2.0，cmake 3.31.6，GNU Make 4.4.1，48 核；
-- 镜像源：`https://mirrors.tencent.com/debian trixie/main`；
+- 镜像源：[腾讯 Debian 镜像](https://mirrors.tencent.com/debian)（trixie/main）；
 - 完整日志：`/tmp/apt-build-deps.log`（仓库外临时文件，未提交）。
+- 未安装数据库本体：`dpkg -l | grep -E 'mysql-server|mysql-community-server|mariadb-server'` 实测无匹配（脚本打印 `NO_MYSQL_SERVER_PACKAGES`），本次只装构建/运行依赖。
 
 ### 7.2 输出摘要（真实）
 
@@ -348,29 +349,29 @@ Fetched 17.1 MB in 8s (2,074 kB/s)
 
 ## 10. 参考来源
 
-- [PREREQ-8.0] Source Installation Prerequisites（8.0）: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/source-installation-prerequisites.html
-- [PREREQ-8.4] Source Installation Prerequisites（8.4）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-installation-prerequisites.html
-- [PREREQ-9.7] Source Installation Prerequisites（9.7）: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/source-installation-prerequisites.html
-- [PREREQ-26.10] Source Installation Prerequisites（26.10）: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/source-installation-prerequisites.html
-- [SSL-8.4] Configuring SSL Library Support（8.4）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-ssl-library-configuration.html
-- [CFG-8.0] MySQL Source-Configuration Options（8.0，DOWNLOAD_BOOST）: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/source-configuration-options.html
-- [BOOST-CMAKE-8.0] cmake/boost.cmake（8.0.46）: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/cmake/boost.cmake
-- [CMAKE-8.0.46] CMakeLists.txt（8.0.46，cmake_minimum_required 3.5.1）: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/CMakeLists.txt
-- [CMAKE-8.4.13] CMakeLists.txt（8.4.13）: https://github.com/mysql/mysql-server/blob/mysql-8.4.13/CMakeLists.txt
-- [EXTRA-8.0] 源码 extra/（8.0.46，无 boost）: https://github.com/mysql/mysql-server/tree/mysql-8.0.46/extra
-- [EXTRA-8.4] 源码 extra/（8.4.13，含 boost）: https://github.com/mysql/mysql-server/tree/mysql-8.4.13/extra
-- [DEB-CONTROL-8.4] Debian control.in（8.4.13 Build-Depends）: https://github.com/mysql/mysql-server/blob/mysql-8.4.13/packaging/deb-in/control.in
-- [DEB-CONTROL-8.0] Debian control.in（8.0.46）: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/packaging/deb-in/control.in
-- [SPEC-8.0] RPM spec（8.0.46 BuildRequires，cmake>=3.11.2）: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/packaging/rpm-oel/mysql.spec.in
-- [SPEC-8.4] RPM spec（8.4.13 BuildRequires，cmake>=3.14.6）: https://github.com/mysql/mysql-server/blob/mysql-8.4.13/packaging/rpm-oel/mysql.spec.in
-- [REPO-8.4-PACKAGES] APT Packages（trixie/8.4-lts，含 Depends/SHA256）: https://repo.mysql.com/apt/debian/dists/trixie/mysql-8.4-lts/binary-amd64/Packages
-- [REPO-9.7-PACKAGES] APT Packages（trixie/9.7-lts）: https://repo.mysql.com/apt/debian/dists/trixie/mysql-9.7-lts/binary-amd64/Packages
-- [REPO-26.10-PACKAGES] APT Packages（trixie/innovation）: https://repo.mysql.com/apt/debian/dists/trixie/mysql-innovation/binary-amd64/Packages
-- [REPO-RELEASE] APT Release（Architectures: amd64）: https://repo.mysql.com/apt/debian/dists/trixie/Release
-- [CDN-8.4.13] https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz
-- [CDN-8.4.13-MIN] https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz
-- [CDN-8.0.46-MIN] https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-linux-glibc2.17-x86_64-minimal.tar.xz
-- [BINARY-8.4] Installing MySQL on Unix/Linux Using Generic Binaries: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/binary-installation.html
-- [DEBIAN-LIBAIO] Debian 包索引 libaio1t64: https://packages.debian.org/trixie/libaio1t64
+[PREREQ-8.0]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/source-installation-prerequisites.html "Source Installation Prerequisites（8.0）"
+[PREREQ-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-installation-prerequisites.html "Source Installation Prerequisites（8.4）"
+[PREREQ-9.7]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/source-installation-prerequisites.html "Source Installation Prerequisites（9.7）"
+[PREREQ-26.10]: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/source-installation-prerequisites.html "Source Installation Prerequisites（26.10）"
+[SSL-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-ssl-library-configuration.html "Configuring SSL Library Support（8.4）"
+[CFG-8.0]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/source-configuration-options.html "MySQL Source-Configuration Options（8.0，DOWNLOAD_BOOST）"
+[BOOST-CMAKE-8.0]: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/cmake/boost.cmake "cmake/boost.cmake（8.0.46）"
+[CMAKE-8.0.46]: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/CMakeLists.txt "CMakeLists.txt（8.0.46，cmake_minimum_required 3.5.1）"
+[CMAKE-8.4.13]: https://github.com/mysql/mysql-server/blob/mysql-8.4.13/CMakeLists.txt "CMakeLists.txt（8.4.13）"
+[EXTRA-8.0]: https://github.com/mysql/mysql-server/tree/mysql-8.0.46/extra "源码 extra/（8.0.46，无 boost）"
+[EXTRA-8.4]: https://github.com/mysql/mysql-server/tree/mysql-8.4.13/extra "源码 extra/（8.4.13，含 boost）"
+[DEB-CONTROL-8.4]: https://github.com/mysql/mysql-server/blob/mysql-8.4.13/packaging/deb-in/control.in "Debian control.in（8.4.13 Build-Depends）"
+[DEB-CONTROL-8.0]: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/packaging/deb-in/control.in "Debian control.in（8.0.46）"
+[SPEC-8.0]: https://github.com/mysql/mysql-server/blob/mysql-8.0.46/packaging/rpm-oel/mysql.spec.in "RPM spec（8.0.46 BuildRequires，cmake>=3.11.2）"
+[SPEC-8.4]: https://github.com/mysql/mysql-server/blob/mysql-8.4.13/packaging/rpm-oel/mysql.spec.in "RPM spec（8.4.13 BuildRequires，cmake>=3.14.6）"
+[REPO-8.4-PACKAGES]: https://repo.mysql.com/apt/debian/dists/trixie/mysql-8.4-lts/binary-amd64/Packages "APT Packages（trixie/8.4-lts，含 Depends/SHA256）"
+[REPO-9.7-PACKAGES]: https://repo.mysql.com/apt/debian/dists/trixie/mysql-9.7-lts/binary-amd64/Packages "APT Packages（trixie/9.7-lts）"
+[REPO-26.10-PACKAGES]: https://repo.mysql.com/apt/debian/dists/trixie/mysql-innovation/binary-amd64/Packages "APT Packages（trixie/innovation）"
+[REPO-RELEASE]: https://repo.mysql.com/apt/debian/dists/trixie/Release "APT Release（Architectures: amd64）"
+[CDN-8.4.13]: https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz
+[CDN-8.4.13-MIN]: https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz
+[CDN-8.0.46-MIN]: https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-linux-glibc2.17-x86_64-minimal.tar.xz
+[BINARY-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/binary-installation.html "Installing MySQL on Unix/Linux Using Generic Binaries"
+[DEBIAN-LIBAIO]: https://packages.debian.org/trixie/libaio1t64 "Debian 包索引 libaio1t64"
 
-> 未验证项：RHEL 实机安装/构建（本机无 RHEL/Docker）；8.0.46 全量 tarball 的 ncurses5 依赖；ARM 实机运行；9.7/26.10 minimal tarball 是否存在。**
+> 未验证项：RHEL 实机安装/构建（本机无 RHEL/Docker）；8.0.46 全量 tarball 的 ncurses5 依赖；ARM 实机运行；9.7/26.10 minimal tarball 是否存在。

@@ -297,9 +297,6 @@ class DbMixin(object):
 
     def db_charsets(self, args):
         data = {'charsets': [], 'collations': []}
-        for item in ('utf8mb4', 'utf8mb3', 'utf8mb4_0900_ai_ci', 'utf8mb4_general_ci',
-                     'utf8mb4_unicode_ci', 'latin1', 'gbk'):
-            pass
         data['charsets'] = [
             {'name': 'utf8mb4', 'default_collation': 'utf8mb4_0900_ai_ci', 'maxlen': 4},
             {'name': 'utf8mb3', 'default_collation': 'utf8mb3_general_ci', 'maxlen': 3},

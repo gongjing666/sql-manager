@@ -11,7 +11,7 @@
 | **9.7 LTS** | **推荐（新装首选）** | 最新 LTS，EOL 2034-04；8.4 之后的下一条 LTS 线；仍在安全更新期 |
 | **8.4 LTS** | **推荐（兼容优先）** | LTS 到 2032-04；大量 8.0 应用可直接迁入；生态/工具兼容面最广 |
 | **8.0** | **仅维护（已 EOL）** | 最后一个补丁 8.0.46，EOL 2026-04-30；只在存量环境保留，不用于新装 |
-| **26.10 Innovation** | **可用（尝鲜/测试）** | 新编号体系首个版本，非 LTS；只支持到下一个 Innovation 版本，不进生产默认 |
+| **26.10 Innovation** | **可用（尝鲜/测试）** | 当前日历编号版本（**26.7 才是首个**），非 LTS；只支持到下一个 Innovation 版本，不进生产默认 |
 | **26.7 Innovation** | **不推荐（已 EOL）** | 2026-10-20 随 26.10 发布而 EOL |
 | **9.0–9.6** | **不推荐（均已 EOL）** | 创新版，支持到下一个创新版发布 |
 
@@ -170,7 +170,7 @@ MySQL 9.7 手册明确：**MySQL 9.7 is the final release line using the previou
 - 8.4.13 `linux-glibc2.28-x86_64` 的 `mysqld` 动态符号最高要求 `GLIBC_2.28`（`objdump -T` 实测）；
 - 8.0.46 同时提供 glibc2.17 与 glibc2.28 构建；glibc2.17 构建在 glibc ≥ 2.17 的系统可运行；
 - 本机 Debian 13 的 glibc 为 **2.41**（`ldd --version`），满足 8.0/8.4/9.7/26.10 全部 tarball；
-- 8.4/9.7/26.10 **没有 glibc2.17 构建**；glibc < 2.28 的老系统只能：用 8.0 的 glibc2.17 包、用发行版 RPM/DEB、或源码构建（见 BUILD-DEPENDENCIES.md）。
+- 8.4/9.7/26.10 **没有 glibc2.17 构建**（对 8.4.13/9.7.4/26.10.0 的 `linux-glibc2.17-x86_64` 做 HEAD，均 `404`）；glibc < 2.28 的老系统只能：用 8.0 的 glibc2.17 包、用发行版 RPM/DEB、或源码构建（见 BUILD-DEPENDENCIES.md）。
 
 ### 5.2 下载地址模板
 
@@ -296,58 +296,59 @@ https://cdn.mysql.com/archives/mysql-<SERIES>/mysql-<VERSION>-linux-glibc<GLIBC>
 | 8.0.46 发布日期 | 2026-04-07 | **2026-04-21**（[RN-8.0.46]） | 本文采用官方 relnotes 日期；endoflife.date 记 2026-04-07，属汇总口径差异 |
 | 8.4.13 发布日期 | 2026-09-30 | **2026-10-20**（[RN-8.4.13]）；8.4.12 才是 2026-08-18 | 本文采用官方 relnotes 日期 |
 | 9.7.4 / 26.10.0 日期 | 2026-10-20 | 一致（[RN-9.7.4]、[RN-26.10.0]） | — |
+| 26.10 是否“新编号首个版本” | 26.10.0 是首个 | **26.7.0 才是首个合法的日历版本号**；26.10 是 26.x 当前最新版本（[MODEL-26.10]） | 插件把 26.7 标为日历编号首版，26.10 标为当前版 |
 | 8.0.46 tarball | archives 多个 glibc 变体 404 | archives 确实 404；**Downloads/MySQL-8.0/ 下 glibc2.17/2.28/minimal 均 200** | 下载器改为 Downloads 优先、archives 兜底 |
 | 8.4/9.7 支持期 | 2032-04-30 / 2034-04-30 | Oracle LSP 为 Apr 2032 / Apr 2034（月粒度）；endoflife 记到日 2032-04-30 / 2034-04-30 | 采用“月（LSP）+ 日（汇总）”双标注 |
 
 ## 8. 参考来源（均为可点击链接）
 
-- [LSP] Oracle Lifetime Support Policy（PDF，MySQL 8.0/8.4/9.7 行）: https://www.oracle.com/us/support/library/lifetime-support-technology-069183.pdf
-- [EOL-API] endoflife.date MySQL 数据: https://endoflife.date/api/mysql.json
-- [RN-8.0.34] Changes in MySQL 8.0.34 (2023-07-18): https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-34.html
-- [RN-8.0.46] Changes in MySQL 8.0.46 (2026-04-21): https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-46.html
-- [RN-8.4.0] Changes in MySQL 8.4.0 (2024-04-30): https://docs.oracle.com/cd/E17952_01/mysql-8.4-relnotes-en/news-8-4-0.html
-- [RN-8.4.13] Changes in MySQL 8.4.13 (2026-10-20): https://docs.oracle.com/cd/E17952_01/mysql-8.4-relnotes-en/news-8-4-13.html
-- [RN-9.7.0] Changes in MySQL 9.7.0 (2026-04-21): https://docs.oracle.com/cd/E17952_01/mysql-9.7-relnotes-en/news-9-7-0.html
-- [RN-9.7.4] Changes in MySQL 9.7.4 (2026-10-20): https://docs.oracle.com/cd/E17952_01/mysql-9.7-relnotes-en/news-9-7-4.html
-- [RN-26.7.0] Changes in MySQL 26.7.0 (2026-07-28): https://docs.oracle.com/cd/E17952_01/mysql-26.7-relnotes-en/news-26-7-0.html
-- [RN-26.7.1] Changes in MySQL 26.7.1 (2026-08-18): https://docs.oracle.com/cd/E17952_01/mysql-26.7-relnotes-en/news-26-7-1.html
-- [RN-26.10.0] Changes in MySQL 26.10.0 (2026-10-20): https://docs.oracle.com/cd/E17952_01/mysql-26.10-relnotes-en/news-26-10-0.html
-- [RN-9.0] MySQL 9.0 Release Notes（mysql_native_password 移除记录，PDF）: https://downloads.mysql.com/docs/mysql-9.0-relnotes-en.a4.pdf
-- [MODEL-8.4] MySQL 8.4 Releases: Innovation and LTS: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/mysql-releases.html
-- [MODEL-9.7] MySQL 9.7 Releases: Innovation and LTS: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/mysql-releases.html
-- [MODEL-26.10] MySQL 26.10 Releases: Innovation and LTS（版本号/血统规则）: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/mysql-releases.html
-- [NUTSHELL-8.4] What Is New in MySQL 8.4 since MySQL 8.0: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/mysql-nutshell.html
-- [NUTSHELL-9.7] What Is New in MySQL 9.7: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/mysql-nutshell.html
-- [NUTSHELL-26.10] What Is New in MySQL 26.10: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/mysql-nutshell.html
-- [NATIVE-8.4] Native Pluggable Authentication（8.4，含“9.0.0 移除”说明）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/native-pluggable-authentication.html
-- [CACHING-8.0] Caching SHA-2 Pluggable Authentication（8.0 默认认证插件）: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/caching-sha2-pluggable-authentication.html
-- [CHARSET-8.4] Unicode Character Sets（utf8mb3 弃用）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/charset-unicode-sets.html
-- [PREREQ-8.4] Source Installation Prerequisites（8.4，Boost 自 8.3 起捆绑）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-installation-prerequisites.html
-- [PREREQ-9.7] Source Installation Prerequisites（9.7）: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/source-installation-prerequisites.html
-- [PREREQ-26.10] Source Installation Prerequisites（26.10）: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/source-installation-prerequisites.html
-- [BINARY-8.4] Installing MySQL on Unix/Linux Using Generic Binaries（命名规则）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/binary-installation.html
-- [UPGRADE-8.4] Changes in MySQL 8.4 / Upgrade chapter: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/upgrading-from-previous-series.html
-- [UPGRADE-PATHS-8.4] Upgrade Paths（8.4）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/upgrade-paths.html
-- [UPGRADE-BEFORE-8.4] Before You Begin（8.4）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/upgrade-before-you-begin.html
-- [MAJOR-PATH] Oracle MySQL Database Service—Major Version Upgrade（LTS→下一 LTS、LTS→Innovation 路径）: https://docs.oracle.com/en-us/iaas/mysql-database/doc/major-version-upgrade.html
-- [YUM-UPGRADE] Upgrading MySQL with the MySQL Yum Repository（26.10）: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/updating-yum-repo.html
-- [MYSQLCHECK] mysqlcheck（--check-upgrade）: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/mysqlcheck.html
-- [REPO-8.4-PACKAGES] Oracle MySQL APT 仓库 Packages（Debian trixie，8.4-lts）: https://repo.mysql.com/apt/debian/dists/trixie/mysql-8.4-lts/binary-amd64/Packages
-- [REPO-RELEASE] Oracle MySQL APT 仓库 Release（Architectures: amd64）: https://repo.mysql.com/apt/debian/dists/trixie/Release
-- [MYSQL-VERSION-26.10] MySQL 源码 MYSQL_VERSION（26.10.0，INNOVATION）: https://github.com/mysql/mysql-server/blob/mysql-26.10.0/MYSQL_VERSION
-- [SRC-GITHUB-8.4] MySQL 8.4.13 源码（CMakeLists/MYSQL_VERSION/packaging）: https://github.com/mysql/mysql-server/tree/mysql-8.4.13
-- [CDN-8.4.13] https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz
-- [CDN-8.4.13-MD5] https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz.md5
-- [CDN-9.7.4] https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64.tar.xz
-- [CDN-9.7.4-MD5] https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64.tar.xz.md5
-- [CDN-26.10.0] https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz
-- [CDN-26.10.0-MD5] https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz.md5
-- [CDN-8.0.46] https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-linux-glibc2.17-x86_64.tar.xz
-- [BLOG-8.0-LTS] Introducing MySQL Innovation and Long-Term Support (LTS) versions（2023-07-18）: https://dev.mysql.com/blog-archive/introducing-mysql-innovation-and-long-term-support-lts-versions/
-- [BLOG-8.4-LTS] MySQL April 2024 GA Releases Now Available（8.4.0 LTS，2024-04-30）: https://blogs.oracle.com/mysql/mysql-april-2024-ga-releases-now-available
-- [BLOG-26.10] A More Predictable MySQL Release Model: Calendar Versions, LTS, and Innovation: https://blogs.oracle.com/mysql/a-more-predictable-mysql-release-model-calendar-versions-lts-and-innovation
+[LSP]: https://www.oracle.com/us/support/library/lifetime-support-technology-069183.pdf "Oracle Lifetime Support Policy（PDF，MySQL 8.0/8.4/9.7 行）"
+[EOL-API]: https://endoflife.date/api/mysql.json "endoflife.date MySQL 数据"
+[RN-8.0.34]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-34.html "Changes in MySQL 8.0.34 (2023-07-18)"
+[RN-8.0.46]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-46.html "Changes in MySQL 8.0.46 (2026-04-21)"
+[RN-8.4.0]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-relnotes-en/news-8-4-0.html "Changes in MySQL 8.4.0 (2024-04-30)"
+[RN-8.4.13]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-relnotes-en/news-8-4-13.html "Changes in MySQL 8.4.13 (2026-10-20)"
+[RN-9.7.0]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-relnotes-en/news-9-7-0.html "Changes in MySQL 9.7.0 (2026-04-21)"
+[RN-9.7.4]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-relnotes-en/news-9-7-4.html "Changes in MySQL 9.7.4 (2026-10-20)"
+[RN-26.7.0]: https://docs.oracle.com/cd/E17952_01/mysql-26.7-relnotes-en/news-26-7-0.html "Changes in MySQL 26.7.0 (2026-07-28)"
+[RN-26.7.1]: https://docs.oracle.com/cd/E17952_01/mysql-26.7-relnotes-en/news-26-7-1.html "Changes in MySQL 26.7.1 (2026-08-18)"
+[RN-26.10.0]: https://docs.oracle.com/cd/E17952_01/mysql-26.10-relnotes-en/news-26-10-0.html "Changes in MySQL 26.10.0 (2026-10-20)"
+[RN-9.0]: https://downloads.mysql.com/docs/mysql-9.0-relnotes-en.a4.pdf "MySQL 9.0 Release Notes（mysql_native_password 移除记录，PDF）"
+[MODEL-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/mysql-releases.html "MySQL 8.4 Releases: Innovation and LTS"
+[MODEL-9.7]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/mysql-releases.html "MySQL 9.7 Releases: Innovation and LTS"
+[MODEL-26.10]: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/mysql-releases.html "MySQL 26.10 Releases: Innovation and LTS（版本号/血统规则）"
+[NUTSHELL-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/mysql-nutshell.html "What Is New in MySQL 8.4 since MySQL 8.0"
+[NUTSHELL-9.7]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/mysql-nutshell.html "What Is New in MySQL 9.7"
+[NUTSHELL-26.10]: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/mysql-nutshell.html "What Is New in MySQL 26.10"
+[NATIVE-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/native-pluggable-authentication.html "Native Pluggable Authentication（8.4，含“9.0.0 移除”说明）"
+[CACHING-8.0]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/caching-sha2-pluggable-authentication.html "Caching SHA-2 Pluggable Authentication（8.0 默认认证插件）"
+[CHARSET-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/charset-unicode-sets.html "Unicode Character Sets（utf8mb3 弃用）"
+[PREREQ-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-installation-prerequisites.html "Source Installation Prerequisites（8.4，Boost 自 8.3 起捆绑）"
+[PREREQ-9.7]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/source-installation-prerequisites.html "Source Installation Prerequisites（9.7）"
+[PREREQ-26.10]: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/source-installation-prerequisites.html "Source Installation Prerequisites（26.10）"
+[BINARY-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/binary-installation.html "Installing MySQL on Unix/Linux Using Generic Binaries（命名规则）"
+[UPGRADE-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/upgrading-from-previous-series.html "Changes in MySQL 8.4 / Upgrade chapter"
+[UPGRADE-PATHS-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/upgrade-paths.html "Upgrade Paths（8.4）"
+[UPGRADE-BEFORE-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/upgrade-before-you-begin.html "Before You Begin（8.4）"
+[MAJOR-PATH]: https://docs.oracle.com/en-us/iaas/mysql-database/doc/major-version-upgrade.html "Oracle MySQL Database Service—Major Version Upgrade（LTS→下一 LTS、LTS→Innovation 路径）"
+[YUM-UPGRADE]: https://docs.oracle.com/cd/E17952_01/mysql-26.10-en/updating-yum-repo.html "Upgrading MySQL with the MySQL Yum Repository（26.10）"
+[MYSQLCHECK]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/mysqlcheck.html "mysqlcheck（--check-upgrade）"
+[REPO-8.4-PACKAGES]: https://repo.mysql.com/apt/debian/dists/trixie/mysql-8.4-lts/binary-amd64/Packages "Oracle MySQL APT 仓库 Packages（Debian trixie，8.4-lts）"
+[REPO-RELEASE]: https://repo.mysql.com/apt/debian/dists/trixie/Release "Oracle MySQL APT 仓库 Release（Architectures: amd64）"
+[MYSQL-VERSION-26.10]: https://github.com/mysql/mysql-server/blob/mysql-26.10.0/MYSQL_VERSION "MySQL 源码 MYSQL_VERSION（26.10.0，INNOVATION）"
+[SRC-GITHUB-8.4]: https://github.com/mysql/mysql-server/tree/mysql-8.4.13 "MySQL 8.4.13 源码（CMakeLists/MYSQL_VERSION/packaging）"
+[CDN-8.4.13]: https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz
+[CDN-8.4.13-MD5]: https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz.md5
+[CDN-9.7.4]: https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64.tar.xz
+[CDN-9.7.4-MD5]: https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64.tar.xz.md5
+[CDN-26.10.0]: https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz
+[CDN-26.10.0-MD5]: https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz.md5
+[CDN-8.0.46]: https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-linux-glibc2.17-x86_64.tar.xz
+[BLOG-8.0-LTS]: https://dev.mysql.com/blog-archive/introducing-mysql-innovation-and-long-term-support-lts-versions/ "Introducing MySQL Innovation and Long-Term Support (LTS) versions（2023-07-18）"
+[BLOG-8.4-LTS]: https://blogs.oracle.com/mysql/mysql-april-2024-ga-releases-now-available "MySQL April 2024 GA Releases Now Available（8.4.0 LTS，2024-04-30）"
+[BLOG-26.10]: https://blogs.oracle.com/mysql/a-more-predictable-mysql-release-model-calendar-versions-lts-and-innovation "A More Predictable MySQL Release Model: Calendar Versions, LTS, and Innovation"
 
 > dev.mysql.com 对应路径（本机 403，供外部复核）：
-> `https://dev.mysql.com/doc/relnotes/mysql/8.4/en/news-8-4-13.html`、`https://dev.mysql.com/doc/refman/8.4/en/mysql-nutshell.html`、`https://dev.mysql.com/doc/refman/26.10/en/mysql-releases.html`。
+> [8.4.13 release notes](https://dev.mysql.com/doc/relnotes/mysql/8.4/en/news-8-4-13.html)、[8.4 手册 What's New](https://dev.mysql.com/doc/refman/8.4/en/mysql-nutshell.html)、[26.10 发布模型](https://dev.mysql.com/doc/refman/26.10/en/mysql-releases.html)。
 
-> 未验证项：9.7/26.10 是否存在 minimal tarball；RPM repomd 内每个包的 sha256（只验证了 repomd 可达）；9.7/26.10 升级章节 Table 3.1 的正文（镜像只返回章节目录）；以上不影响本文的版本/日期结论。**
+> 未验证项：9.7/26.10 是否存在 minimal tarball；RPM repomd 内每个包的 sha256（只验证了 repomd 可达）；9.7/26.10 升级章节 Table 3.1 的正文（镜像只返回章节目录）；以上不影响本文的版本/日期结论。

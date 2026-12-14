@@ -5,7 +5,6 @@ import os
 import re
 import json
 import time
-import shutil
 
 import sm_core as core
 
@@ -269,7 +268,8 @@ class BackupMixin(object):
             dbs = ','.join(schedule.get('databases') or [])
             py = core.PY if os.path.isfile(core.PY) else 'python3'
             script = os.path.join(core.PLUGIN_PATH, 'bin', 'sm_backup_cron.py')
-            line = '%s root %s %s --ver %s --type %s --databases %s --keep %s >> %s 2>&1' % (
+            # 注意：插件目录在开发环境可能含空格，路径必须加引号（cron 用 /bin/sh 执行）
+            line = '%s root "%s" "%s" --ver %s --type %s --databases %s --keep %s >> "%s" 2>&1' % (
                 schedule.get('cron'), py, script, ver, schedule.get('type') or 'logical',
                 dbs or 'all', int(schedule.get('keep') or 7),
                 os.path.join(core.LOG_DIR, 'backup_cron.log'))

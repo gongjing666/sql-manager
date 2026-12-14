@@ -14,9 +14,7 @@ import sys
 import re
 import json
 import time
-import shutil
 import signal
-import subprocess
 
 _HERE = os.path.dirname(os.path.abspath(os.path.realpath(__file__)))
 if _HERE not in sys.path:

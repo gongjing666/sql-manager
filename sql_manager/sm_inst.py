@@ -66,10 +66,29 @@ class InstMixin(object):
 
     # ---------------------------------------------------------------- 发布列表
     def _releases_source(self):
+        """内置数据（已逐项核实）+ 自动刷新缓存合并。
+
+        刷新只能探测 cdn archives 路径；个别补丁（如 8.0.46）只在 Downloads 路径提供，
+        因此不能直接用缓存覆盖内置数据，否则会丢条目。
+        """
+        bundled = self._releases_db() or {}
         cache = core.read_json(os.path.join(core.DB_DIR, 'releases_cache.json'), None)
-        if isinstance(cache, dict) and cache.get('patches'):
-            return cache, True
-        return self._releases_db(), False
+        if not (isinstance(cache, dict) and cache.get('patches')):
+            return bundled, False
+        merged = {p.get('patch'): p for p in (bundled.get('patches') or []) if p.get('patch')}
+        for patch in cache.get('patches') or []:
+            key = patch.get('patch')
+            if not key:
+                continue
+            base = merged.get(key) or {}
+            item = dict(base)
+            item.update({k: v for k, v in patch.items() if v not in (None, '', [])})
+            merged[key] = item
+        out = dict(bundled)
+        out['patches'] = list(merged.values())
+        out['fetched_at'] = cache.get('fetched_at') or bundled.get('fetched_at') or 0
+        out['source'] = (bundled.get('source') or '') + ' + 自动刷新缓存'
+        return out, True
 
     def releases(self, args=None):
         data, cached = self._releases_source()
@@ -126,7 +145,7 @@ class InstMixin(object):
                     return self._ok({'job_id': item['job_id'], 'reused': True}, '已有刷新任务在运行')
         try:
             job_id = core.new_job('releases', '刷新 MySQL 版本列表', {},
-                                  scope={'ver': ''})
+                                  scope={'ver': ''}, script='sm_releases.py')
         except Exception as e:
             return self._err('启动刷新失败：%s' % e)
         return self._ok({'job_id': job_id, 'reused': False}, '已开始刷新，完成后自动生效')

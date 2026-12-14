@@ -1138,7 +1138,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
   </div>
 </div>
 <script>
-window.__SM_BUILD__ = {"version":"1.1.9","hash":"c61571fa1c7b","built_at":"2026-12-14T10:44:38.381Z"};
+window.__SM_BUILD__ = {"version":"1.1.9","hash":"430f19e0db01","built_at":"2026-12-14T10:46:21.868Z"};
 </script>
 <script>
 /*!
@@ -5297,16 +5297,17 @@ window.__SM_BUILD__ = {"version":"1.1.9","hash":"c61571fa1c7b","built_at":"2026-
         '<span class="sm-inst-series-latest">最新补丁 ' + esc(item.latest) + '</span>' +
         '</button>';
     }).join('');
+    var patchDate = (patchMeta && patchMeta.date) || current.release_date || '--';
     var patchesHTML = patches.map(function (item) {
       return '<button type="button" class="sm-inst-patch' + (item.patch === patch ? ' active' : '') + '" data-act="installPatch" data-patch="' + esc(item.patch) + '">' +
         '<span class="v">' + esc(item.patch) + (item.patch === current.latest ? ' <span class="sm-badge info">最新</span>' : '') + '</span>' +
-        '<span class="m">' + esc(item.date || '') + ' · ' + fmtBytes(item.size) + '</span></button>';
+        '<span class="m">' + esc(item.date || '--') + ' · ' + fmtBytes(item.size) + '</span></button>';
     }).join('');
     return '<div class="sm-inst-versions"><div class="sm-inst-series-grid">' + seriesHTML + '</div>' +
       '<div class="sm-inst-patch-head"><span class="sm-section-title">选择补丁</span><span class="sm-hint">' + esc(current.series) + ' 线 · 共 ' + patches.length + ' 个补丁，默认取最新</span></div>' +
       '<div class="sm-inst-patch-list">' + patchesHTML + '</div>' +
       '<div class="sm-inst-selected"><span class="sm-inst-selected-name">MySQL ' + esc(patch) + '</span>' + UI.pill(policy.label, policy.tone) +
-      '<span class="sm-hint">' + esc((patchMeta && patchMeta.date) || '') + ' 发布 · 安装包 ' + fmtBytes(patchMeta && patchMeta.size) + ' · 支持至 ' + esc(current.eol || current.support_end || '--') + '</span></div>' +
+      '<span class="sm-hint">' + esc(patchDate) + ' 发布 · 安装包 ' + fmtBytes(patchMeta && patchMeta.size) + ' · 支持至 ' + esc(current.eol || current.support_end || '--') + '</span></div>' +
       '</div>';
   }
 

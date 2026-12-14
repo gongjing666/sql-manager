@@ -120,18 +120,18 @@ cd /root/DSH/BT/SQL Manager && NODE_PATH=/root/dsh-browser-tools/node_modules \
 
 | 页签 | 结果 | 内容长度 | 耗时 ms | 截图 |
 |---|---|---|---|---|
-| overview 概览 | ✅ | 647 | 698 | `panel-overview.png` |
-| install 安装 | ✅ | 1397 | 720 | `panel-install.png` |
-| service 服务 | ✅ | 5165 | 712 | `panel-service.png` |
-| database 数据库 | ✅ | 589 | 661 | `panel-database.png` |
-| user 用户 | ✅ | 784 | 737 | `panel-user.png` |
-| backup 备份 | ✅ | 447 | 693 | `panel-backup.png` |
-| config 配置 | ✅ | 1944 | 749 | `panel-config.png` |
-| monitor 监控 | ✅ | 1129 | 702 | `panel-monitor.png` |
-| logs 日志 | ✅ | 5058 | 694 | `panel-logs.png` |
+| overview 概览 | ✅ | 777 | 648 | `panel-overview.png` |
+| install 安装 | ✅ | 1436 | 619 | `panel-install.png` |
+| service 服务 | ✅ | 2579 | 629 | `panel-service.png` |
+| database 数据库 | ✅ | 382 | 612 | `panel-database.png` |
+| user 用户 | ✅ | 634 | 641 | `panel-user.png` |
+| backup 备份 | ✅ | 238 | 610 | `panel-backup.png` |
+| config 配置 | ✅ | 2586 | 630 | `panel-config.png` |
+| monitor 监控 | ✅ | 977 | 653 | `panel-monitor.png` |
+| logs 日志 | ✅ | 2429 | 629 | `panel-logs.png` |
 
 **汇总：9/9 通过；pageerror 0；console error 0；退出码 0。**
-终版构建信息：`{"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-12-14T06:15:34Z"}`，`index.html` 377,730 字节。
+终版构建信息：`{"version":"1.0.0","hash":"cee3e2a8441e","built_at":"2026-12-14T06:26:00Z"}`，`index.html` 382,415 字节（源：app.js 5,455 行 / app.css 945 行 / charts.js 526 行 / template 37 行）。
 
 真实数据核对（概览页）：健康分 90/100，告警「缓冲池命中率偏低（96.48%）→ 考虑增大 innodb_buffer_pool_size」
 与后端 `get_overview` 返回一致；实例卡显示 端口 3306、库 3、用户 9、数据目录 2.11 GB 均来自真实实例。
@@ -233,15 +233,15 @@ $ ./scripts/dev/import-plugin.sh --zip dist/sql_manager-1.0.0.zip
 ==> 图标 ico-sql_manager.png 5528 字节 / .svg 1528 字节
 ```
 
-导入后 `POST /plugin?action=getConfigHtml&name=sql_manager` 返回 377,730 字节 HTML，
-内含 `hash":"377a1d1526dc"`，与构建产物一致。
+导入后 `POST /plugin?action=getConfigHtml&name=sql_manager` 返回 382,415 字节 HTML，
+与仓库 `sql_manager/index.html` **md5 完全一致**，内含 `hash":"cee3e2a8441e"`。
 
 ## 5.2 发布产物
 
 | 项 | 值 |
 |---|---|
-| 发布包 | `dist/sql_manager-1.0.0.zip`（293,517 字节，zip 顶层为 `sql_manager/`，43 个条目） |
-| 校验值 | `sha256 3f8c514d5ff0bc3aed4c02566a1bad8aa865d7a99033713e4a31e60d175e2176`（`sha256sum -c` 通过） |
+| 发布包 | `dist/sql_manager-1.0.0.zip`（296,641 字节，zip 顶层为 `sql_manager/`，43 个条目） |
+| 校验值 | `sha256 5542a0d67286f79a07368c791e900817cf6d2926f2a17badfbe15a7302c34d9b`（`sha256sum -c` 通过） |
 | GitHub 仓库 | <https://github.com/gongjing666/sql-manager>（4 个提交，`main` + tag `v1.0.0`） |
 | GitHub Release | <https://github.com/gongjing666/sql-manager/releases/tag/v1.0.0>（zip + .sha256 两个附件，可下载） |
 

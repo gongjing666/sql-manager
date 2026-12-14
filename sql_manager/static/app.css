@@ -890,7 +890,9 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-kb-detail .sm-row { margin-top: 3px; }
 #sm-root .sm-kb-detail .doc { font-size: var(--sm-fs-2xs); word-break: break-all; }
 #sm-root .sm-config-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sm-s4); align-items: start; }
+#sm-root .sm-config-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 #sm-root .sm-config-side { display: flex; flex-direction: column; gap: var(--sm-s4); min-width: 0; }
+#sm-root .sm-config-side > .sm-card { flex: 0 0 auto; }
 #sm-root .sm-profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--sm-s3); }
 #sm-root .sm-profile-card { border: 1px solid var(--sm-line); border-radius: var(--sm-r-sm); padding: 10px 12px; background: var(--sm-bg); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #sm-root .sm-profile-card .title { font-weight: 600; font-size: 12.5px; }
@@ -910,6 +912,27 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-diff-table td.new { color: var(--sm-green-dark); font-family: var(--sm-mono); font-weight: 600; }
 #sm-root .sm-diff-table td { vertical-align: top; }
 #sm-root .sm-runtime-grid { max-height: 360px; overflow: auto; }
+#sm-root .sm-side-tabs { margin-bottom: 8px; }
+#sm-root .sm-side-tabs > button { display: inline-flex; align-items: center; gap: 5px; }
+#sm-root .sm-side-cnt { display: inline-block; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--sm-bg-3); color: var(--sm-text-3); font-size: 10.5px; line-height: 16px; text-align: center; }
+#sm-root .sm-side-tabs > button.active .sm-side-cnt { background: var(--sm-green-weak); color: var(--sm-green-dark); }
+#sm-root .sm-side-toolbar { display: flex; align-items: center; gap: var(--sm-s2); min-height: 28px; margin-bottom: 8px; }
+#sm-root .sm-side-toolbar .sm-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sm-root .sm-side-scroll { max-height: 200px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--sm-line-soft); border-radius: var(--sm-r-sm); padding: 2px 8px; }
+#sm-root .sm-profile-list { max-height: 240px; }
+#sm-root .sm-profile-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--sm-line-soft); }
+#sm-root .sm-profile-row:last-child { border-bottom: 0; }
+#sm-root .sm-profile-main { flex: 1; min-width: 0; }
+#sm-root .sm-profile-name { font-weight: 600; font-size: 12.5px; }
+#sm-root .sm-profile-desc { font-size: var(--sm-fs-2xs); color: var(--sm-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sm-root .sm-diag-score.compact { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; }
+#sm-root .sm-diag-score.compact .sm-chart { width: 76px; height: 76px; }
+#sm-root .sm-diag-scroll { max-height: 180px; overflow: auto; margin-top: 10px; padding-right: 2px; }
+#sm-root .sm-diag-ok { font-size: var(--sm-fs-2xs); color: var(--sm-text-3); padding: 6px 2px; }
+#sm-root .sm-side-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0 2px; }
+#sm-root .sm-runtime-wrap { padding: 0; }
+#sm-root .sm-runtime-wrap table.sm-table { min-width: 100%; }
+#sm-root .sm-runtime-wrap table.sm-table th { top: 0; }
 #sm-root .sm-snap-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sm-line-soft); }
 #sm-root .sm-snap-row:last-child { border-bottom: 0; }
 
@@ -984,6 +1007,15 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root.sm-w-md .sm-overview-grid, #sm-root.sm-w-lg .sm-overview-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 #sm-root.sm-w-lg .sm-install-layout { grid-template-columns: minmax(0, 1fr) 350px; }
 #sm-root.sm-w-lg .sm-config-layout { grid-template-columns: minmax(0, 1fr) 340px; }
+#sm-root.sm-w-lg .sm-config-side {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+  max-height: calc(var(--sm-content-h, calc(var(--sm-viewport-h, 100vh) - 97px)) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
 #sm-root.sm-w-lg .sm-backup-grid { grid-template-columns: minmax(0, 1fr) 330px; }
 #sm-root.sm-w-lg .sm-sql-layout { grid-template-columns: minmax(0, 1fr) 300px; }
 #sm-root.sm-w-lg .sm-log-layout { grid-template-columns: 258px minmax(0, 1fr); }

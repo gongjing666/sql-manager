@@ -44,7 +44,7 @@
       pending: {},
       open: {}, kbOpen: {}, expanded: false,
       runtime: null, runtimeQuery: '', runtimeLoading: false,
-      saveResult: null
+      saveResult: null, sideTab: 'snapshots'
     },
     monitor: { range: '1h', snapshot: null, diagnose: null, slow: null, repl: null },
     log: { kind: 'error', lines: 200, autoScroll: true, query: '', file: '', autoTimer: 0 },
@@ -2711,7 +2711,7 @@
     state.user = { search: '', grants: null, grantsFor: null };
     state.config = {
       pending: {}, open: {}, kbOpen: {}, expanded: false,
-      runtime: null, runtimeQuery: '', runtimeLoading: false, saveResult: null
+      runtime: null, runtimeQuery: '', runtimeLoading: false, saveResult: null, sideTab: 'snapshots'
     };
     state.monitor = { range: state.monitor.range, snapshot: null, diagnose: null, slow: null, repl: null };
     state.log = { kind: state.log.kind, lines: state.log.lines, autoScroll: true, query: '', file: '', autoTimer: 0 };
@@ -3060,7 +3060,7 @@
     layer.style.height = h + 'px';
     layer.style.top = Math.max(16, Math.round((vh - h) / 2)) + 'px';
     // 宽度：1000px，水平居中；视口不足时取 vw-40，保证 left + width <= vw
-    var layerW = Math.min(1000, Math.max(280, vw - 40));
+    var layerW = Math.min(1200, Math.max(280, vw - 40));
     layer.style.width = layerW + 'px';
     layer.style.left = Math.round((vw - layerW) / 2) + 'px';
     content.style.height = contentH + 'px';
@@ -3074,7 +3074,10 @@
       shell.style.height = '100%';
       shell.style.width = '100%';
     }
-    // 弹层宽度变化后重新选择响应式档位（1000px 命中 lg 宽档）
+    var inner = root.querySelector('#smContent');
+    var innerH = inner && inner.clientHeight ? inner.clientHeight : Math.max(240, contentH - 97);
+    root.style.setProperty('--sm-content-h', innerH + 'px');
+    // 弹层宽度变化后重新选择响应式档位（1200px 命中 lg 宽档）
     syncWidthClass();
   }
 
@@ -4257,9 +4260,11 @@
     return html;
   }
   function configDiagnoseHTML() {
-    var data = configData();
-    var diag = data.diagnose || { score: 0, checks: [] };
-    var checks = (diag.checks || []).map(function (check) {
+    var diag = configData().diagnose || { score: 0, checks: [] };
+    var checks = diag.checks || [];
+    var bad = checks.filter(function (check) { return check.level !== 'ok'; });
+    var okCount = checks.length - bad.length;
+    var rowHTML = function (check) {
       var level = check.level === 'risk' ? 'err' : (check.level === 'warn' ? 'warn' : 'ok');
       var fix = check.fix;
       var fixValue = fix && fix.key ? humanizeCnfValue(fix.key, fix.value) : '';
@@ -4271,53 +4276,80 @@
         '</div>' +
         (fix && fix.key ? '<button class="sm-btn xs" data-act="cnfFix" data-key="' + esc(fix.key) + '" data-value="' + esc(fixValue) + '" data-section="' + esc(fix.section || '[mysqld]') + '" data-exists="' + (fix.exists === true ? '1' : (fix.exists === false ? '0' : '')) + '">填入</button>' : '') +
         '</div>';
-    }).join('');
-    return '<div class="sm-diag-score"><div id="smConfigScore" class="sm-chart"></div><div><div class="sm-row"><span class="sm-stat">' + (diag.score == null ? '--' : diag.score) + '</span><span class="sm-muted">/ 100 配置健康分</span></div>' +
-      '<div class="sm-hint">评分综合缓冲池、连接数、日志、刷盘与临时表等参数。</div></div></div>' +
-      '<div class="sm-diag-list" style="margin-top:10px">' + (checks || '<div class="sm-muted sm-small">暂无检查项</div>') + '</div>';
+    };
+    var body = bad.map(rowHTML).join('');
+    if (okCount) body += '<div class="sm-diag-ok">✓ ' + okCount + ' 项正常（已折叠）</div>';
+    if (!checks.length) body = '<div class="sm-muted sm-small">暂无检查项</div>';
+    return '<div class="sm-diag-score compact"><div id="smConfigScore" class="sm-chart"></div><div>' +
+      '<div class="sm-row"><span class="sm-stat">' + (diag.score == null ? '--' : diag.score) + '</span><span class="sm-muted">/ 100 配置健康分</span></div>' +
+      '<div class="sm-hint" style="margin-top:4px">仅显示风险/建议项，正常项折叠。</div></div></div>' +
+      '<div class="sm-diag-scroll">' + body + '</div>';
   }
   function configProfilesHTML() {
-    var data = configData();
-    var profiles = data.profiles || [];
+    var profiles = configData().profiles || [];
     if (!profiles.length) return '<div class="sm-muted sm-small">没有可用预设</div>';
-    return '<div class="sm-profile-grid">' + profiles.map(function (profile) {
-      var items = Object.keys(profile.items || {}).slice(0, 5).map(function (key) {
-        return UI.pill(key + '=' + profile.items[key], 'muted');
-      }).join('');
-      return '<div class="sm-profile-card"><div class="title">' + esc(profile.title) + '</div>' +
-        '<div class="desc">' + esc(profile.desc || '') + '</div>' +
-        '<div class="meta"><span>' + (profile.cpu || '--') + ' 核</span><span>' + (profile.mem_gb || '--') + ' GB 内存</span></div>' +
-        '<div class="sm-profile-items">' + items + '</div>' +
-        '<div class="sm-row" style="margin-top:6px"><button class="sm-btn xs primary" data-act="cnfApplyProfile" data-profile="' + esc(profile.id) + '">应用预设</button></div></div>';
+    return '<div class="sm-profile-list sm-side-scroll">' + profiles.map(function (profile) {
+      var meta = [];
+      if (profile.cpu) meta.push(profile.cpu + ' 核');
+      if (profile.mem_gb) meta.push(profile.mem_gb + ' GB 内存');
+      var desc = String(profile.desc || '') + (meta.length ? ' · ' + meta.join(' · ') : '');
+      return '<div class="sm-profile-row"><div class="sm-profile-main">' +
+        '<div class="sm-profile-name">' + esc(profile.title) + '</div>' +
+        '<div class="sm-profile-desc" title="' + esc(desc) + '">' + esc(desc) + '</div></div>' +
+        '<button class="sm-btn xs primary" data-act="cnfApplyProfile" data-profile="' + esc(profile.id) + '">应用</button></div>';
     }).join('') + '</div>';
   }
   function configSnapshotsHTML() {
-    var data = configData();
-    var snapshots = data.snapshots || [];
-    if (!snapshots.length) return '<div class="sm-muted sm-small">尚无快照。保存配置或应用预设时会自动创建快照。</div>';
-    return snapshots.map(function (snapshot) {
+    var snapshots = configData().snapshots || [];
+    var rows = snapshots.length ? snapshots.map(function (snapshot) {
       return '<div class="sm-snap-row"><div style="min-width:0;flex:1"><div class="mono sm-small">' + esc(snapshot.id) + '</div>' +
         '<div class="sm-muted" style="font-size:10.5px">' + fmtTs(snapshot.created_at) + ' · ' + fmtBytes(snapshot.size) + '</div>' +
         '<div class="sm-small sm-muted">' + esc(snapshot.note || '') + '</div></div>' +
         '<button class="sm-btn xs" data-act="cnfRestore" data-id="' + esc(snapshot.id) + '">回滚</button></div>';
-    }).join('');
+    }).join('') : '<div class="sm-muted sm-small" style="padding:8px 0">尚无快照。保存配置或应用预设时会自动创建快照。</div>';
+    return '<div class="sm-side-scroll">' + rows + '</div>';
   }
   function configRuntimeHTML() {
     var runtime = state.config.runtime;
     if (!runtime) {
-      return '<div class="sm-muted sm-small">运行时变量来自 SHOW GLOBAL VARIABLES，读取后可用 SET GLOBAL 临时修改（重启失效）。</div>' +
-        '<div class="sm-row" style="margin-top:8px"><button class="sm-btn sm" data-act="runtimeLoad">' + UI.icon('refresh', 13) + '加载运行时变量</button></div>';
+      return '<div class="sm-side-empty"><div class="sm-hint">运行时变量来自 SHOW GLOBAL VARIABLES，读取后可用 SET GLOBAL 临时修改（重启失效）。</div>' +
+        '<button class="sm-btn sm" data-act="runtimeLoad">' + UI.icon('refresh', 13) + '加载运行时变量</button></div>';
     }
     var query = String(state.config.runtimeQuery || '').toLowerCase();
     var vars = runtime.vars || {};
     var keys = Object.keys(vars).filter(function (key) { return !query || key.toLowerCase().indexOf(query) >= 0; });
-    return '<div class="sm-search" style="margin-bottom:8px;width:100%"><input class="sm-input" id="smRuntimeSearch" data-runtime-search style="width:100%" placeholder="搜索变量名" value="' + esc(state.config.runtimeQuery) + '"></div>' +
-      '<div class="sm-table-wrap sm-runtime-grid"><table class="sm-table"><thead><tr><th>变量</th><th>值</th><th></th></tr></thead><tbody>' +
-      keys.map(function (key) {
-        return '<tr><td class="mono">' + esc(key) + '</td><td class="mono"><span class="sm-ellipsis" style="max-width:160px" title="' + esc(vars[key]) + '">' + esc(vars[key]) + '</span></td>' +
-          '<td><button class="sm-btn xs" data-act="runtimeEdit" data-key="' + esc(key) + '">修改</button></td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<div class="sm-row" style="margin-top:8px"><span class="sm-hint">共 ' + keys.length + ' 个变量</span><span class="sm-spacer"></span><button class="sm-btn xs ghost" data-act="runtimeLoad">重新加载</button></div>';
+    var rows = keys.map(function (key) {
+      return '<tr><td class="mono">' + esc(key) + '</td><td class="mono"><span class="sm-ellipsis" style="max-width:150px" title="' + esc(vars[key]) + '">' + esc(vars[key]) + '</span></td>' +
+        '<td><button class="sm-btn xs" data-act="runtimeEdit" data-key="' + esc(key) + '">修改</button></td></tr>';
+    }).join('') || '<tr><td colspan="3" class="sm-table-empty">没有匹配的变量</td></tr>';
+    return '<div class="sm-side-scroll sm-runtime-wrap"><table class="sm-table"><thead><tr><th>变量</th><th>值</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function configSideHTML() {
+    var tab = state.config.sideTab === 'runtime' ? 'runtime' : 'snapshots';
+    var snapshots = configData().snapshots || [];
+    var runtime = state.config.runtime;
+    var runtimeCount = runtime && runtime.vars ? Object.keys(runtime.vars).length : 0;
+    var tabs = '<div class="sm-seg sm-side-tabs">' +
+      '<button class="' + (tab === 'snapshots' ? 'active' : '') + '" data-act="configSideTab" data-side="snapshots">配置快照' + (snapshots.length ? ' <span class="sm-side-cnt">' + snapshots.length + '</span>' : '') + '</button>' +
+      '<button class="' + (tab === 'runtime' ? 'active' : '') + '" data-act="configSideTab" data-side="runtime">运行时变量' + (runtimeCount ? ' <span class="sm-side-cnt">' + runtimeCount + '</span>' : '') + '</button>' +
+      '</div>';
+    var toolbar;
+    var body;
+    if (tab === 'runtime') {
+      toolbar = '<div class="sm-side-toolbar">' +
+        (runtime ? '<div class="sm-search" style="flex:1;min-width:0"><input class="sm-input" id="smRuntimeSearch" data-runtime-search placeholder="搜索变量名" value="' + esc(state.config.runtimeQuery) + '" style="width:100%"></div>' : '<span class="sm-hint">按需加载，不影响 MySQL</span>') +
+        '<span class="sm-spacer"></span>' +
+        (runtime ? '<button class="sm-btn xs ghost" data-act="runtimeLoad">重新加载</button>' : '') +
+        '</div>';
+      body = configRuntimeHTML();
+    } else {
+      toolbar = '<div class="sm-side-toolbar"><span class="sm-hint">共 ' + snapshots.length + ' 份快照</span><span class="sm-spacer"></span>' +
+        '<button class="sm-btn xs ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button></div>';
+      body = configSnapshotsHTML();
+    }
+    return '<div class="sm-card"><div class="sm-card-head">配置快照 / 运行时变量<span class="sm-spacer"></span>' +
+      '<span class="sm-card-sub">' + (tab === 'runtime' ? '临时生效' : '保存前自动创建') + '</span></div>' +
+      '<div class="sm-card-body">' + tabs + toolbar + body + '</div></div>';
   }
 
   Views.config = {
@@ -4343,12 +4375,12 @@
       });
     },
     render: function () {
-      var html = '<div class="sm-view"><div class="sm-config-layout"><div style="display:flex;flex-direction:column;gap:12px">' + configEditorHTML() + '</div>' +
+      var checksCount = ((configData().diagnose || {}).checks || []).length;
+      var html = '<div class="sm-view"><div class="sm-config-layout"><div class="sm-config-main">' + configEditorHTML() + '</div>' +
         '<div class="sm-config-side">' +
-        card('配置体检', configDiagnoseHTML(), '<span class="sm-card-sub">' + ((configData().diagnose || {}).checks || []).length + ' 项检查</span>') +
+        card('配置体检', configDiagnoseHTML(), '<span class="sm-card-sub">' + checksCount + ' 项检查</span>') +
         card('预设档', configProfilesHTML(), '<span class="sm-card-sub">一键套用</span>') +
-        card('配置快照', configSnapshotsHTML(), '<button class="sm-btn xs ghost" data-act="refresh">刷新</button>') +
-        card('运行时变量', configRuntimeHTML(), '<span class="sm-card-sub">临时生效</span>') +
+        configSideHTML() +
         '</div></div></div>';
       return html;
     },
@@ -5320,6 +5352,10 @@
     },
     grantPrivs: function (el) { applyGrant(el, true); },
     revokePrivs: function (el) { applyGrant(el, false); },
+    configSideTab: function (el) {
+      state.config.sideTab = el.getAttribute('data-side') === 'runtime' ? 'runtime' : 'snapshots';
+      renderTab();
+    },
     cnfToggle: function (el) {
       var section = el.getAttribute('data-section');
       state.config.open[section] = !state.config.open[section];

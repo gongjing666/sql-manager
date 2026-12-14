@@ -148,7 +148,8 @@ NODE_PATH=/root/dsh-browser-tools/node_modules \
 | `--chromium` | `/usr/bin/chromium` | Chromium 可执行文件（或环境变量 `CHROMIUM`） |
 | `--allow-console-errors` | 关 | 仅记录 console error 不作为失败（pageerror 仍失败） |
 
-9 页签契约（`--tabs expected`，来自 `docs/API.md` 第 11 节）：概览 / 安装 / 服务 / 数据库 / 用户 / 备份 / 配置 / 监控 / 日志。匹配顺序为 `data-tab` id（含别名）→ 页签文本精确匹配 → 文本包含匹配；缺失会逐条报告。
+7 页签契约（`--tabs expected`，来自 `docs/API.md` 第 11 节）：概览 / 安装 / 服务 / 用户 / 配置 / 监控 / 日志。
+（1.1.3 起「数据库」「备份」交回面板原生功能，不再在插件内提供。）匹配顺序为 `data-tab` id（含别名）→ 页签文本精确匹配 → 文本包含匹配；缺失会逐条报告。
 
 ## 4. 退出码约定
 
@@ -189,7 +190,7 @@ NODE_PATH=/root/dsh-browser-tools/node_modules \
 - 插件页面由面板注入到 `/software` iframe 的 DOM（不是独立 iframe 页面），所以 e2e 在所有 frame 中查找根节点。
 - 面板对 `getConfigHtml` 响应有 1 天缓存；改前端后看不到，需递增版本号（参考 php_manager 的做法）。
 - 本次验证期间 sql_manager 后端已由另一路安装并通过 API 校验；其 `index.html` 前端尚未生成，mock 模式会给出明确错误。首页软件卡片在插件未走面板「软件商店」安装/列表未刷新时可能不显示，e2e 会明确提示「插件 API 可用但卡片缺失」。
-- 9 页签契约逻辑已用临时前端夹具验证；sql_manager 前端落地后直接跑 `--mock --tabs` 与 `--tabs` 即可。
+- 7 页签契约逻辑已用临时前端夹具验证；sql_manager 前端落地后直接跑 `--mock --tabs` 与 `--tabs` 即可。
 - 契约页签 id/name 以 `docs/API.md` 为准；前端落地后若实际 id 不同，优先补 `EXPECTED_TABS` 别名，不要放宽断言。
 - `--allow-console-errors` 只影响 console error；pageerror 始终视为失败。
 
@@ -202,7 +203,7 @@ NODE_PATH=/root/dsh-browser-tools/node_modules \
 | sql_manager API | `api-check.mjs --plugin sql_manager --methods ping,get_env,get_overview,install_methods` | 4/4 通过（后端已安装） |
 | mock 无头验收 | `e2e-panel.mjs --mock --mock-file .../php_manager/index.html --root "#pm-root" --tabs all` | 7/7 页签通过，7 张页签截图（另有 loaded 截图）+ JSON 报告 |
 | 真实面板验收 | `e2e-panel.mjs --plugin php_manager --plugin-title "PHP 管理器" --root "#pm-root" --tabs 3` | 3/3 页签通过，frame `/software` 定位成功 |
-| 9 页签契约 | 临时夹具 `#sm-root` 9 页签 | 9/9 通过；空页签/缺失页签/pageerror/console error 均能定位并返回非 0 |
+| 7 页签契约 | 临时夹具 `#sm-root` 7 页签 | 7/7 通过；空页签/缺失页签/pageerror/console error 均能定位并返回非 0 |
 
 ## 9. sql_manager 落地后的最终命令
 
@@ -218,11 +219,11 @@ node scripts/dev/api-check.mjs --plugin sql_manager \
   --expect ping:data.pong=true \
   --json /tmp/sql-manager-api.json
 
-# 3) 无头验收：真实面板 9 页签（截图写 docs/assets）
+# 3) 无头验收：真实面板 7 页签（截图写 docs/assets）
 NODE_PATH=/root/dsh-browser-tools/node_modules \
   node scripts/dev/e2e-panel.mjs --tabs --json /tmp/sql-manager-e2e.json
 
-# 3b) 前端阶段：mock 9 页签（截图写 docs/assets）
+# 3b) 前端阶段：mock 7 页签（截图写 docs/assets）
 NODE_PATH=/root/dsh-browser-tools/node_modules \
   node scripts/dev/e2e-panel.mjs --mock --tabs
 

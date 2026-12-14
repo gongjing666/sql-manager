@@ -6,7 +6,7 @@ const base = 'http://127.0.0.1:2233';
 const sizes = (process.argv[2] || '1024x768,1366x768,1390x903,1440x900,1920x1080').split(',');
 const title = process.argv[3] || '数据库管理器';
 const outDir = process.argv[4] || '/root/DSH/BT/SQL Manager/docs/assets';
-const expectWidth = Number(process.argv[5] || 1000);
+const expectWidth = Number(process.argv[5] || 1200);
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
 let fails = 0;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 一键验收：构建前端 -> 打包 -> 面板真实导入安装 -> 面板 API 全检 -> 无头浏览器 9 页签。
+# 一键验收：构建前端 -> 打包 -> 面板真实导入安装 -> 面板 API 全检 -> 无头浏览器 7 页签。
 #
 #   ./scripts/dev/verify-all.sh            # 全流程
 #   ./scripts/dev/verify-all.sh --no-import # 跳过面板导入（插件已装好时）
@@ -43,10 +43,10 @@ if [ "$MODE" = "panel" ]; then
     --methods ping,get_env,get_overview,versions,version_detail,releases,install_methods,deps_probe,job_list,jobs_summary,service_status,processlist,cnf_get,cnf_kb,cnf_profiles,cnf_diagnose,cnf_snapshots,runtime_vars,db_list,db_charsets,user_list,privileges_catalog,backup_list,backup_policy,monitor_status,monitor_snapshot,monitor_diagnose,monitor_innodb,monitor_replication,logs_files,logs_tail,uninstall_check \
     --param ver="${SM_VER:-8.4.13}" --json "$ROOT/docs/assets/api-check.json" || fail=1
 
-  step "5/5 无头浏览器 9 页签"
+  step "5/5 无头浏览器 7 页签"
   NODE_PATH=$NODE_MODULES node "$ROOT/scripts/dev/e2e-panel.mjs" --tabs || fail=1
 else
-  step "3/5 (mock) 无头浏览器 9 页签"
+  step "3/5 (mock) 无头浏览器 7 页签"
   NODE_PATH=$NODE_MODULES node "$ROOT/scripts/dev/e2e-panel.mjs" --mock --tabs || fail=1
 fi
 

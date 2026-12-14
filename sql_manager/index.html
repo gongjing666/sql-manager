@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sm-version" content="1.1.7">
+<meta name="sm-version" content="1.1.8">
 <meta name="color-scheme" content="light dark">
 <title>数据库管理器</title>
 <style>
@@ -1114,7 +1114,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
   </div>
 </div>
 <script>
-window.__SM_BUILD__ = {"version":"1.1.7","hash":"186f9f4f49d6","built_at":"2026-12-14T10:10:13.758Z"};
+window.__SM_BUILD__ = {"version":"1.1.8","hash":"3b028ddf576f","built_at":"2026-12-14T10:25:36.684Z"};
 </script>
 <script>
 /*!
@@ -5315,6 +5315,7 @@ window.__SM_BUILD__ = {"version":"1.1.7","hash":"186f9f4f49d6","built_at":"2026-
       '<div class="sm-row" style="flex-wrap:wrap">' +
       (running
         ? '<button class="sm-btn sm" data-act="serviceAction" data-do="restart">' + UI.icon('refresh', 13) + '重启</button>' +
+          '<button class="sm-btn sm" data-act="serviceAction" data-do="reload">' + UI.icon('reload', 13) + '重载</button>' +
           '<button class="sm-btn sm danger" data-act="serviceAction" data-do="stop">' + UI.icon('stop', 13) + '停止</button>'
         : '<button class="sm-btn sm primary" data-act="serviceAction" data-do="start">' + UI.icon('play', 13) + '启动</button>') +
       '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button>' +

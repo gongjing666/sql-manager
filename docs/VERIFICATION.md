@@ -104,6 +104,11 @@
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
 
+### 1.9.8 安装页补「重载」按钮（1.1.8）
+
+- 安装页实例卡片按钮顺序实测：重启（`do=restart`）/ 重载（`do=reload`）/ 停止（`do=stop`），与服务页一致。
+- 点击「重载」：无「指定参数无效」、实例保持运行中、pageerror 0。
+
 ### 1.9.7 服务操作参数冲突与停止图标（1.1.7）
 
 - 根因：前端 POST 参数名 `action` 与面板 `run_exec` 的路由参数同名，被覆盖后命中 `ARGS_ERR`（指定参数无效!）。

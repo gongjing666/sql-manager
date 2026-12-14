@@ -3666,6 +3666,7 @@
       '<div class="sm-row" style="flex-wrap:wrap">' +
       (running
         ? '<button class="sm-btn sm" data-act="serviceAction" data-do="restart">' + UI.icon('refresh', 13) + '重启</button>' +
+          '<button class="sm-btn sm" data-act="serviceAction" data-do="reload">' + UI.icon('reload', 13) + '重载</button>' +
           '<button class="sm-btn sm danger" data-act="serviceAction" data-do="stop">' + UI.icon('stop', 13) + '停止</button>'
         : '<button class="sm-btn sm primary" data-act="serviceAction" data-do="start">' + UI.icon('play', 13) + '启动</button>') +
       '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button>' +

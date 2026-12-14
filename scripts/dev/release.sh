@@ -15,11 +15,30 @@ for arg in "$@"; do
   esac
 done
 
+# 冻结校验：前端源文件必须已稳定 FREEZE_MIN 秒以上，避免把「还在写」的中间态打进包
+freeze_check() {
+  local min="${FREEZE_MIN:-15}"
+  local newest=0 f t now age
+  for f in sql_manager/static/*.js sql_manager/static/*.css sql_manager/static/*.html; do
+    [ -f "$f" ] || continue
+    t=$(stat -c %Y "$f" 2>/dev/null || echo 0)
+    [ "$t" -gt "$newest" ] && newest="$t"
+  done
+  now=$(date +%s)
+  age=$((now - newest))
+  if [ "$age" -lt "$min" ]; then
+    echo "==> 冻结校验失败：前端源文件 ${age}s 前刚被修改（要求 ≥${min}s 稳定），可能仍在写入；稍后重试或设 FREEZE_MIN=0 强制打包" >&2
+    exit 3
+  fi
+  echo "==> 冻结校验通过（前端源文件最近修改于 ${age}s 前）"
+}
+
 VERSION=$(python3 -c "import json;print(json.load(open('sql_manager/info.json'))['versions'])")
 echo "==> 版本：$VERSION"
 
 if [ "$SKIP_BUILD" -eq 0 ]; then
   echo "==> 1/5 构建前端"
+  freeze_check
   node scripts/build-frontend.mjs
 else
   echo "==> 1/5 跳过构建"

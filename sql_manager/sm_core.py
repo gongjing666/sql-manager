@@ -345,7 +345,14 @@ def update_registry(fn):
 def version_record(reg, ver=''):
     '''单实例记录：路径一律用面板标准路径，注册表只保存凭据/来源等元信息。'''
     ver = ver or installed_version()
-    rec = (reg.get('versions') or {}).get(ver) or {}
+    versions = reg.get('versions') or {}
+    rec = versions.get(ver) or {}
+    if not rec and ver:
+        # 兜底：单实例下按系列匹配（mysqld --version 报 9.7.4，而登记键可能是 9.7.4.1）
+        same = [k for k in versions if series_of(k) == series_of(ver)]
+        if len(same) == 1:
+            ver = same[0]
+            rec = versions.get(ver) or {}
     out = dict(rec)
     if not out and not ver:
         return {}
@@ -378,11 +385,15 @@ def read_version_pl():
 
 
 def write_version_pl(ver):
-    '''写 /www/server/mysql/version.pl（面板用它识别已装版本）。'''
-    series = series_of(ver)
+    '''写 /www/server/mysql/version.pl（面板用它识别已装版本）。
+
+    写完整补丁号（如 9.7.4.1），因为 mysqld --version 只报 9.7.4，
+    热修号（.1）只能靠这里保存；面板的版本判断用的是子串（'9.7' in version），不受影响。
+    '''
+    text = ver if PATCH_RE.match(str(ver or '')) else series_of(ver)
     os.makedirs(MYSQL_ROOT, exist_ok=True)
     with open(MYSQL_VERSION_PL, 'w', encoding='utf-8') as f:
-        f.write(series + '\n')
+        f.write(text + '\n')
     try:
         os.chmod(MYSQL_VERSION_PL, 0o644)
     except OSError:
@@ -399,18 +410,36 @@ def mysql_installed():
 
 
 def installed_version():
-    '''单实例：返回补丁号（如 8.4.13），未安装返回空串。'''
+    '''单实例：返回补丁号（如 8.4.13 / 9.7.4.1），未安装返回空串。
+
+    注意：mysqld --version 只报三段（9.7.4），热修号（.1）不会出现在其中，
+    所以优先用 version.pl / 注册表校正，避免「9.7.4」查不到「9.7.4.1」的登记而丢密码。
+    '''
     if not mysql_installed():
         return ''
     pl = read_version_pl()
     if PATCH_RE.match(pl):
         return pl
     meta = detect_version()
+    detected = ''
     if meta.get('full_version'):
-        m = re.match(r'^(\d+\.\d+\.\d+)', meta['full_version'])
+        m = re.match(r'^(\d+\.\d+\.\d+(?:\.\d+)?)', meta['full_version'])
         if m:
-            return m.group(1)
-    return pl if pl else ''
+            detected = m.group(1)
+    reg = load_registry()
+    keys = list((reg.get('versions') or {}).keys())
+    if detected:
+        # 精确命中直接用
+        if detected in keys:
+            return detected
+        # 单实例：同系列只登记了一个版本时，以登记为准（补齐热修号）
+        same = [k for k in keys if series_of(k) == series_of(detected)]
+        if len(same) == 1:
+            return same[0]
+        return detected
+    if pl:
+        return pl
+    return ''
 
 
 _META_CACHE = {}

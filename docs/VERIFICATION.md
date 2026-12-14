@@ -104,6 +104,27 @@
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
 
+### 1.9.11 热修复版本认证失败修复（1.2.1）
+
+**现象**：安装 9.7.4.1 后服务页 `(1045, Access denied ... using password: NO)`，面板集成未接管（84 分）。
+
+**根因**：`mysqld --version` 只报 `9.7.4`（不含热修号），`installed_version()` 用三段号查注册表，
+而登记键是 `9.7.4.1` → 查不到记录 → 密码为空串 → 服务端回「using password: NO」。
+
+| 项 | 修复前 | 修复后 |
+|---|---|---|
+| installed_version | 9.7.4（查不到登记） | 9.7.4.1 |
+| 注册表密码 | 取不到（0 字节） | 20 字节 |
+| 进程列表 | 1045 Access denied | 正常（9.7.4 / root@localhost） |
+| db_list / user_list | 0 / 0 | 4 / 7 |
+| panel_status | 84 分，未接管 | 100 分，7 项全过、已识别 |
+| 面板 db_mysql | 连接失败 | 成功（9.7.4 / /www/server/data/） |
+| 采集器 | 异常 | 运行中（3560 采样点） |
+| MySQL 重启后 | — | 仍正常（PID 537406 → 540086） |
+
+**修复**：version.pl 写完整补丁号；`installed_version()` 用注册表校正；`version_record()` 同系列兜底。
+现有实例原地修复，未重装、数据无损。
+
 ### 1.9.10 官方最新版本自动获取与热修复版本（1.2.0）
 
 | 项 | 结果 |
@@ -397,16 +418,3 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --
 ```json
 {"name":"sql_manager","title":"数据库管理器","versions":[{"version":"1.0.0","status":true}],"id":0,"pid":1035}
 ```
-
-## 3.3 前后端契约联调中修复的问题
-
-真实面板渲染后逐个页签比对，发现并修复的字段/语义不一致（均已复测）：
-
-| # | 现象 | 根因 | 修复 |
-|---|---|---|---|
-| 1 | 配置页 my.cnf 显示「未找到」 | 后端 `sections` 返回数组，契约与前端是「段名 → 条目数组」对象 | `cnf_get` 改为对象 + `order`/`includes`/`blocks` |
-| 2 | 数据库「最近更新」全为 `--` | 后端返回 datetime 字符串，前端 `fmtTime` 按 unix 秒解析 | SQL 改 `UNIX_TIMESTAMP()`，库/表/用户时间字段统一秒 |
-| 3 | 用户页「最近访问」显示「NaN 天前」 | `password_last_changed` 是字符串 | 改为 `UNIX_TIMESTAMP` 秒 |
-| 4 | 监控页误报「采集器未运行」 | `monitor_status` 字段平铺，前端读 `observer.*` | 增加嵌套 `observer` 对象，保留顶层兼容 |
-| 5 | 备份页显示「0 B 可用」 | 前端读 `limits.free_bytes`，后端未返回 | `backup_policy.limits` 补 `free_bytes/total_bytes/backup_dir_bytes` |
-| 6 | 安装预检「可用内存」为空 | 前端读 `plan.memory.available`，后端给的是数字 | 改为 `{total, available}` |

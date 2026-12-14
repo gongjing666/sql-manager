@@ -1,5 +1,29 @@
 # 变更记录（CHANGELOG）
 
+## 1.2.1 — 2026-12-14
+
+### 修复（严重）
+- **安装 9.7.4.1 等热修复版本后插件连不上实例**：`mysqld --version` 只报三段（`9.7.4`），
+  而注册表键是四段（`9.7.4.1`），`installed_version()` 用三段号查注册表查不到 → 取不到 root 密码 →
+  进程列表/数据库/用户报 `(1045, Access denied ... using password: NO)`，面板集成也显示未接管。
+- 修复：
+  1. `version.pl` 改写完整补丁号（`9.7.4.1`），面板按子串判断不受影响；
+  2. `installed_version()` 以注册表校正检测值（单实例同系列只登记一个版本时以登记为准）；
+  3. `version_record()` 增加同系列兜底，任何调用点传三段号也不会丢密码。
+- 已对现有 9.7.4.1 实例原地修复（重写 version.pl + 面板集成修复），无需重装、数据无损。
+
+### 实测
+
+| 项 | 修复前 | 修复后 |
+|---|---|---|
+| 版本识别 | 9.7.4（查不到登记） | 9.7.4.1 |
+| 进程列表 | 1045 Access denied (using password: NO) | 正常（9.7.4 / root@localhost） |
+| 面板集成 | 未接管 / 84 分 | 已接管 / 100 分（7 项全过） |
+| 面板 db_mysql 直连 | 失败 | 成功（9.7.4 / /www/server/data/） |
+| 采集器 | 异常 | 运行中，3560 采样点 |
+
+## 1.2.0 — 2026-12-14
+
 ## 1.2.0 — 2026-12-14
 
 ### 版本数据修正（重要）
@@ -198,28 +222,3 @@
 - 实测：1366×768 / 1390×903 / 1440×900 / 1920×1080 四个视口弹层四边均完整可见（脚本 `scripts/dev/check-geometry.mjs`）。
 
 ## 1.1.0 — 2026-12-14
-
-## 1.1.0 — 2026-12-14
-
-**架构调整：多版本并存 → 单实例 + 融入宝塔面板。**
-
-### 变更
-- **只管理一个 MySQL 实例**：删除多版本矩阵与并行安装；已安装时再次安装会被拒绝并提示先卸载。
-- **接管面板标准路径**，使面板原生功能直接可用：
-  - basedir `/www/server/mysql`、datadir `/www/server/data`、socket `/tmp/mysql.sock`、port `3306`；
-  - 配置写 `/etc/my.cnf`（首段 `[mysqld]`，面板 `CheckMyCnf` 检测到后不会覆盖）；
-  - 服务脚本 `/etc/init.d/mysqld`（面板 `class/tools.py`、`script/restart_database.py` 调用）；
-  - 版本标记 `/www/server/mysql/version.pl`；
-  - root 密码写入面板库 `data/db/panel.db` 的 `config.mysql_root`（面板 `db_mysql.py` 读取）。
-- **面板集成自检与修复**：新增 `panel_status()` / `panel_repair()`，逐项检查路径、服务脚本、my.cnf socket/port、面板凭据。
-- 安装/构建流水线改为单实例：装到标准路径 → 初始化 → 启动 → 设密 → 写面板约定文件 → 自检。
-- 前端（v1.1.0）：单实例「实例页」替代安装矩阵；禁用浏览器原生控件、弹窗圆角、关闭按钮重做、间距按内容自适应、整体贴合面板视觉；新增「面板集成」状态卡与一键修复。
-
-### 修复
-- 真实面板危险操作 confirm 参数：卸载/删备份接受 `confirm=1` 或名称，truncate 接受表名（后端两种写法都兼容）。
-- 监控命中率为百分数时被前端重复 ×100 导致曲线压平。
-- 面板 v13 的 `config` 表在 `data/db/panel.db`（不是 `data/default.db`），凭据写入位置已修正。
-
-### 验证
-- 面板原生「数据库」API 对本插件实例：`GetDatabasesList` 列出、`AddDatabase` 返回「添加成功」、`DeleteDatabase` 返回「删除成功」。
-- 插件 `panel_status()` recognized=true、score=100；`/www/server/mysql`、`version.pl`、`/etc/init.d/mysqld`、`/etc/my.cnf`、`config.mysql_root` 全部通过。

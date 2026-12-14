@@ -102,6 +102,8 @@ class InstMixin(object):
                 'support_end': item.get('support_end'), 'latest': item.get('latest'),
                 'latest_binary': item.get('latest_binary'),
                 'policy': item.get('policy'), 'recommended': bool(item.get('recommended')),
+                # 版本线级别的「已停服」判据，与 versions[].is_eol 同名同义
+                'is_eol': item.get('policy') == 'eol',
                 'note': item.get('note'), 'patches': [],
             }
         for patch in data.get('patches') or []:
@@ -329,7 +331,9 @@ class InstMixin(object):
                          'series': series, 'patch': patch, 'method': method,
                          'plan': {'port': port, 'datadir': datadir, 'basedir': basedir,
                                   'socket': os.path.join(core.RUN_ROOT, patch, 'mysql.sock'),
-                                  'memory': host['mem_total'], 'disk_free': host['disk_free'],
+                                  'memory': {'total': host.get('mem_total') or 0,
+                                             'available': host.get('mem') or 0},
+                                  'disk_free': host['disk_free'],
                                   'need_bytes': need, 'deps_ok': deps_ok,
                                   'url': self._tarball_url(series, patch) if method == 'binary' else '',
                                   'download_size': int(entry.get('size') or 0) if method == 'binary' else 0,

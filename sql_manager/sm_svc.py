@@ -286,16 +286,25 @@ class ConfigMixin(object):
         if bad:
             return bad
         path, cnf, _ = self._cnf_load(ver)
+        # 契约（docs/API.md）：sections 是「段名 -> 条目数组」的对象，order 给顺序；
+        # blocks 保留带 line 的有序数组，供需要原始行号的调用方使用。
+        kb = self._kb_all()
+        sections = {}
+        order = []
         blocks = []
+        includes = []
         for block in cnf.blocks():
             if not block['section'] and not block['entries']:
                 continue
-            blocks.append({'section': block['section'], 'line': block['line'],
-                           'entries': block['entries']})
-        kb = self._kb_all()
-        for block in blocks:
             for entry in block['entries']:
                 entry['known'] = entry['key'] in kb
+                if entry['key'] in ('!include', '!includedir'):
+                    includes.append(entry['value'])
+            blocks.append({'section': block['section'], 'line': block['line'],
+                           'entries': block['entries']})
+            if block['section']:
+                sections[block['section']] = block['entries']
+                order.append(block['section'])
         effective = {}
         if core.service_state(self._rec(ver))['running']:
             try:
@@ -304,7 +313,8 @@ class ConfigMixin(object):
             except Exception:
                 effective = {}
         return self._ok({'path': path, 'exists': os.path.isfile(path),
-                         'sections': blocks, 'effective': effective,
+                         'sections': sections, 'order': order, 'blocks': blocks,
+                         'includes': includes, 'effective': effective,
                          'effective_count': len(effective),
                          'mtime': int(os.path.getmtime(path)) if os.path.isfile(path) else 0,
                          'size': os.path.getsize(path) if os.path.isfile(path) else 0})

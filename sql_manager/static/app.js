@@ -39,7 +39,7 @@
       sub: 'install', series: '8.4', patch: '', method: 'binary',
       check: null, checkError: null, checkSeq: 0, checkTimer: 0,
       jobId: '', job: null, jobTail: [], jobTimer: 0,
-      form: { port: 3310, datadir: '', basedir: '', root_password: '', opt_profile: 'default', extra_cmake: '' }
+      form: { port: '', datadir: '', basedir: '', root_password: '', opt_profile: 'default', extra_cmake: '' }
     },
     db: {
       sub: 'list', search: '', sort: 'size',
@@ -514,7 +514,7 @@
       m.releases = {
         series: [
           {
-            series: '8.0', latest: '8.0.46', lts: true, eol: true,
+            series: '8.0', latest: '8.0.46', lts: true, eol: '2026-04-30', is_eol: true, policy: 'eol',
             support_end: '2025-04-30', release_date: '2018-04-19',
             patches: [
               { patch: '8.0.46', date: '2026-04-21', url: 'https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.46.tar.xz', sha256: '8c1d4f2a9b7e6c5d4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f', size: 874020864 },
@@ -524,7 +524,7 @@
             ]
           },
           {
-            series: '8.4', latest: '8.4.13', lts: true, eol: false,
+            series: '8.4', latest: '8.4.13', lts: true, eol: '2032-04-30', is_eol: false, policy: 'lts',
             support_end: '2032-04-30', release_date: '2024-04-30',
             patches: [
               { patch: '8.4.13', date: '2026-12-09', url: 'https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz', sha256: 'a9df9b2879009eb0bfdb9ece3315a3b1', size: 834116500 },
@@ -534,7 +534,7 @@
             ]
           },
           {
-            series: '9.7', latest: '9.7.4', lts: true, eol: false,
+            series: '9.7', latest: '9.7.4', lts: true, eol: '2034-04-30', is_eol: false, policy: 'lts-new',
             support_end: '2034-04-30', release_date: '2026-04-21',
             patches: [
               { patch: '9.7.4', date: '2026-11-19', url: 'https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64.tar.xz', sha256: 'd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5', size: 902123520 },
@@ -544,7 +544,7 @@
             ]
           },
           {
-            series: '26.10', latest: '26.10.0', lts: false, eol: false,
+            series: '26.10', latest: '26.10.0', lts: false, eol: '2027-01-20', is_eol: false, policy: 'innovation',
             support_end: '2026-10-20', release_date: '2026-10-20',
             patches: [
               { patch: '26.10.0', date: '2026-10-20', url: 'https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz', sha256: 'b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9', size: 910163968 }
@@ -584,7 +584,7 @@
         alerts: [
           { level: 'risk', title: '慢查询日志未开启', detail: '9.7.4 未开启 slow_query_log，慢查询无法采集与分析。', fix: '在「配置」页把 slow_query_log 设为 1，long_query_time 设为 1，然后重启服务。' },
           { level: 'warn', title: 'InnoDB 缓冲池偏小', detail: '8.4.13 的 innodb_buffer_pool_size 仅 128M，命中率 96.2%，低于 99% 的健康线。', fix: '在「配置」页把 innodb_buffer_pool_size 调整为 12G（约占物理内存 60%）。' },
-          { level: 'warn', title: '8.0.46 已 EOL', detail: 'MySQL 8.0 已于 2026-04-30 停止维护，继续使用存在安全风险。', fix: '建议卸载 8.0.46，或仅保留为离线归档库并限制访问。' }
+          { level: 'warn', title: '8.0.46 已 EOL', detail: 'MySQL 8.0 已于 2026-04-30 停止维护，继续使用存在安全风险。', fix: '卸载 8.0.46，或仅保留为离线归档库并限制访问。' }
         ]
       };
       m.dbs = {
@@ -3020,7 +3020,7 @@
     var active = item.series === inst.series;
     var badges = '';
     if (item.lts) badges += UI.pill('LTS', 'info');
-    if (item.is_eol === true || (typeof item.eol === 'string' && item.eol && new Date(item.eol) < new Date())) badges += UI.pill('EOL', 'err');
+    if (item.is_eol === true) badges += '<span title="' + (item.eol ? 'EOL 日期 ' + esc(item.eol) : '已停止维护') + '">' + UI.pill('EOL', 'err') + '</span>';
     if (item.series === '26.10') badges += UI.pill('创新版', 'warn');
     return '<div class="sm-series-card' + (active ? ' active' : '') + '" data-act="installSeries" data-series="' + esc(item.series) + '" role="button" tabindex="0">' +
       '<div class="sm-series-badges">' + badges + '</div>' +

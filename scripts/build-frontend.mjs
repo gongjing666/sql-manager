@@ -69,6 +69,7 @@ if (css.indexOf('#sm-root') === -1) fail('app.css 没有 #sm-root 作用域');
 const hash = crypto
   .createHash('sha256')
   .update(version + '\0')
+  .update(template + '\0')
   .update(css + '\0')
   .update(charts + '\0')
   .update(app)

@@ -22,7 +22,7 @@ class DbMixin(object):
                "       COALESCE(SUM(t.INDEX_LENGTH),0) AS index_size, "
                "       COALESCE(SUM(t.DATA_LENGTH+t.INDEX_LENGTH),0) AS size_sum, "
                "       COALESCE(SUM(t.TABLE_ROWS),0) AS row_est, "
-               "       MAX(t.UPDATE_TIME) AS last_updated "
+               "       MAX(UNIX_TIMESTAMP(t.UPDATE_TIME)) AS last_updated "
                "  FROM information_schema.TABLES t "
                " WHERE t.TABLE_TYPE='BASE TABLE' OR t.TABLE_TYPE='VIEW' "
                " GROUP BY t.TABLE_SCHEMA")
@@ -119,7 +119,8 @@ class DbMixin(object):
         q = """SELECT t.TABLE_NAME AS name, t.ENGINE AS engine, t.TABLE_ROWS AS row_est,
                       t.DATA_LENGTH AS data_size, t.INDEX_LENGTH AS index_size,
                       (t.DATA_LENGTH + t.INDEX_LENGTH) AS size_sum,
-                      t.CREATE_TIME AS created, t.UPDATE_TIME AS updated,
+                      UNIX_TIMESTAMP(t.CREATE_TIME) AS created,
+                      UNIX_TIMESTAMP(t.UPDATE_TIME) AS updated,
                       t.TABLE_COLLATION AS collation, t.TABLE_COMMENT AS tbl_comment
                  FROM information_schema.TABLES t
                 WHERE t.TABLE_SCHEMA = %s"""
@@ -163,10 +164,16 @@ class DbMixin(object):
 
     @staticmethod
     def _table_row(row):
+        """把 information_schema 的别名与类型整理成前端契约（时间一律 unix 秒）。"""
         out = dict(row)
         out['rows'] = int(out.pop('row_est', 0) or 0)
         out['size'] = int(out.pop('size_sum', 0) or 0)
         out['comment'] = out.pop('tbl_comment', '')
+        for key in ('created', 'updated'):
+            try:
+                out[key] = int(out.get(key) or 0)
+            except (TypeError, ValueError):
+                out[key] = 0
         return out
 
     def tables_list(self, args):

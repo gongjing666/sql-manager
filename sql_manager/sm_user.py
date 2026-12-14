@@ -37,7 +37,7 @@ class UserMixin(object):
         if bad:
             return bad
         try:
-            rows, _ = core.db_query(ver, 'SELECT * FROM mysql.user', timeout=8)
+            rows, _ = core.db_query(ver, 'SELECT *, UNIX_TIMESTAMP(password_last_changed) AS password_last_changed_ts FROM mysql.user', timeout=8)
         except Exception as e:
             return self._err('读取用户失败：%s' % e)
         db_counts = {}
@@ -67,7 +67,7 @@ class UserMixin(object):
                         'is_root': user == 'root' and host in ('localhost', '127.0.0.1', '::1'),
                         'db_count': db_counts.get(key, 0),
                         'global_privs': privs,
-                        'last_seen': str(r.get('password_last_changed') or '')})
+                        'last_seen': int(r.get('password_last_changed_ts') or 0)})
         out.sort(key=lambda x: (0 if x['is_root'] else 1, x['user'], x['host']))
         return self._ok({'users': out, 'count': len(out)})
 

@@ -58,6 +58,12 @@ class MonitorMixin(object):
                     'versions': versions,
                     'db_file': core.OBSERVER_DB,
                     'db_size': os.path.getsize(core.OBSERVER_DB) if os.path.isfile(core.OBSERVER_DB) else 0})
+        # 契约（docs/API.md）：采集器状态嵌在 observer 下；同时保留顶层字段兼容早期调用
+        observer = dict(st)
+        observer.update({'points': points, 'last_sample': last_ts,
+                         'stale': out['stale'], 'db_size': out['db_size'],
+                         'versions': versions})
+        out['observer'] = observer
         return self._ok(out)
 
     def monitor_toggle(self, args):

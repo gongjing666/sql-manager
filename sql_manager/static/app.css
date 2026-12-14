@@ -686,7 +686,7 @@
 #sm-root .sm-ver-card.active { border-color: rgba(32, 165, 58, .55); box-shadow: 0 0 0 2px rgba(32, 165, 58, .1); }
 #sm-root .sm-ver-top { display: flex; align-items: flex-start; gap: 8px; }
 #sm-root .sm-ver-name { font-size: 17px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; }
-#sm-root .sm-ver-line { font-size: 11.5px; color: var(--sm-text-3); margin-top: 1px; font-family: var(--sm-mono); }
+#sm-root .sm-ver-line { font-size: 11.5px; color: var(--sm-text-3); margin-top: 1px; font-family: var(--sm-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #sm-root .sm-ver-badges { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 #sm-root .sm-ver-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--sm-line); }
 #sm-root .sm-ver-stat b { display: block; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -47,6 +47,15 @@ class BackupMixin(object):
 
     def backup_policy(self, args=None):
         data = core.load_data('backup_policy.json', {}) or {}
+        host = core.host_info()
+        limits = dict(data.get('limits') or {})
+        # 前端备份页要显示「磁盘可用」，这里补实时值，避免再单独调一次 get_env
+        limits['free_bytes'] = host.get('disk_free') or 0
+        limits['total_bytes'] = host.get('disk_total') or 0
+        limits['backup_dir'] = core.BACKUP_DIR
+        limits['backup_dir_bytes'] = core.dir_size(core.BACKUP_DIR, 20000)
+        data['limits'] = limits
+        data['defaults'] = dict(data.get('defaults') or {})
         return self._ok(data)
 
     def backup_list(self, args):

@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R1,F1,Q1,T10 -->
+<!-- deep-ptc:project-cards v1 next=R1,F1,Q1,T11 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=9 updated=2026-12-14T10:12:08.030Z -->
+<!-- card id=tasks kind=tasks rev=10 updated=2026-12-14T10:27:58.536Z -->
 
 - **T1** [done] 在 /root/DSH/BT/SQL Manager 建立完整项目：插件目录 sql_manager（插件名=目录名）， — SQL Manager（数据库管理器）1.0.0 完成：插件 9 类管理能力、真实两版本 MySQL 运行、面板 API 32/32、真实面板无头 9/9、GitHub 仓库与 Release 均已发布。 (12/14)
 - **T2** [done] 修复前端在真实面板上的 4 处请求参数/数值缺陷：uninstall_version 与 backup_delete 的 — SQL Manager 1.1.0 完成：单实例接管 /www/server/mysql，面板原生「数据库」页可直接列出/新建/删除该实例的库；UI 重构为自绘控件 + 圆角 + 面板视觉；9/9 无头验收通过；v1.1.0 已发布。 (12/14)
@@ -16,3 +16,4 @@
 - **T7** [done] 用当前磁盘上的最终前端（含右列 sticky 与内部滚动）重新构建、打包并发布，使仓库、发布包、面板三者一致 — 1.1.5 已发布：仓库/发布包/面板三处 build hash 一致（f622c193936d），右列 sticky 实测生效，五视口几何与 7 页签验收全通过。 (12/14)
 - **T8** [done] 修复「配置体检」卡片评分块的错位与文字重叠：分数只在环内出现一次，右侧改为说明与等级，不再重复分数 — 配置体检评分块已重排：96px 环只显示分数、右侧标题+等级徽章+说明且垂直居中，分数不再重复；1024 窄档环 80px、内容高 1616；1.1.6 已发布并三处一致。 (12/14)
 - **T9** [done] 修复安装页与服务页「重启/停止/重载」点击提示「指定参数无效」：前端把操作名放在 POST 参数 action 里，与面 — 服务按钮「指定参数无效」已修复（前端改传 do，后端兼容 do/act/action），停止图标改为实心方块；四按钮在真实面板逐个验证通过，1.1.7 已发布。 (12/14)
+- **T10** [done] 在安装页的实例卡片上也加「重载」按钮，与服务页一致（重启 / 重载 / 停止 / 刷新 顺序），调用后端 service — 安装页已补「重载」按钮（重启/重载/停止/刷新），点击实测成功无报错；1.1.8 已发布且三处 build hash 一致。 (12/14)

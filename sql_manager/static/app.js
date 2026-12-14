@@ -1390,32 +1390,41 @@
     };
     H.install_methods = function () { return { methods: clone(getM().methods) }; };
 
-    H.install_check = function () {
+    H.install_check = function (p) {
       var mc = getM();
+      var series = p.series || '8.4';
+      var patch = p.patch || '8.4.13';
+      var rel = null;
+      (mc.releases.series || []).forEach(function (item) { if (item.series === series) rel = item; });
+      var patchMeta = null;
+      ((rel && rel.patches) || []).forEach(function (item) { if (item.patch === patch) patchMeta = item; });
       var blockers = [];
       var warnings = ['安装会接管面板标准路径 /www/server/mysql 与 /etc/my.cnf，面板原生「数据库」功能将直接可用'];
       if (mc.versions.length) blockers.push('已存在 MySQL 实例 ' + mc.versions[0].v + '（本插件只管理一个实例，请先在实例页卸载）');
       return {
         ok: blockers.length === 0, blockers: blockers, warnings: warnings,
-        series: '8.4', patch: '8.4.13', method: 'binary', single_instance: true,
+        series: series, patch: patch, method: p.method || 'binary', single_instance: true,
         plan: {
           port: 3306, datadir: '/www/server/data', basedir: '/www/server/mysql',
           socket: '/tmp/mysql.sock', cnf: '/etc/my.cnf',
           memory: { total: 67055898624, available: 57902989312 },
-          disk_free: 864082800640, need_bytes: 1835056300, deps_ok: true,
-          url: 'https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz',
-          download_size: 834116500, md5: 'a9df9b2879009eb0bfdb9ece3315a3b1'
+          disk_free: 864082800640, need_bytes: patchMeta ? patchMeta.size : 834116500, deps_ok: true,
+          url: patchMeta ? patchMeta.url : '',
+          download_size: patchMeta ? patchMeta.size : 834116500,
+          md5: patchMeta ? patchMeta.sha256 : ''
         },
         glibc: '2.41'
       };
     };
     H.install_start = function (p) {
       if (getM().versions.length) throw new Error('已存在 MySQL 实例，请先卸载后再安装');
-      var job = startJob('install', '8.4.13', {
-        title: '安装 MySQL 8.4.13（面板标准路径）',
-        patch: '8.4.13',
+      var series = p.series || '8.4';
+      var patch = p.patch || '8.4.13';
+      var job = startJob('install', patch, {
+        title: '安装 MySQL ' + patch + '（面板标准路径）',
+        patch: patch,
         meta: {
-          method: 'binary', port: 3306, datadir: '/www/server/data',
+          series: series, method: p.method || 'binary', port: 3306, datadir: '/www/server/data',
           basedir: '/www/server/mysql', root_password: p.root_password || ''
         }
       });
@@ -3507,13 +3516,75 @@
     var list = (installData().versions && installData().versions.length) ? installData().versions : (state.versions || []);
     return list[0] || null;
   }
-  function targetPatch() {
-    var rel = releaseSeries('8.4');
-    return (rel && rel.latest) || '8.4.13';
+  function releaseList() {
+    var list = (installData().releases && installData().releases.series) || [];
+    var order = ['8.0', '8.4', '9.7', '26.10'];
+    return list.slice().sort(function (a, b) {
+      var ai = order.indexOf(a.series);
+      var bi = order.indexOf(b.series);
+      if (ai < 0) ai = 99;
+      if (bi < 0) bi = 99;
+      if (ai !== bi) return ai - bi;
+      return String(a.series).localeCompare(String(b.series));
+    });
   }
+  function recommendedSeriesId() {
+    var releases = installData().releases || {};
+    var preferred = releases.recommended || releases.default_series || releases.default || '8.4';
+    if (releaseSeries(preferred)) return preferred;
+    if (releaseSeries('8.4')) return '8.4';
+    var list = releaseList().filter(function (item) { return !item.is_eol && item.policy !== 'innovation'; });
+    return (list[0] || releaseList()[0] || {}).series || '8.4';
+  }
+  function currentSeriesId() {
+    if (releaseSeries(state.install.series)) return state.install.series;
+    return recommendedSeriesId();
+  }
+  function currentSeries() {
+    return releaseSeries(currentSeriesId()) || { series: currentSeriesId(), patches: [] };
+  }
+  function currentPatch() {
+    var rel = currentSeries();
+    var patches = rel.patches || [];
+    for (var i = 0; i < patches.length; i++) if (patches[i].patch === state.install.patch) return patches[i].patch;
+    return rel.latest || (patches[0] && patches[0].patch) || state.install.patch || '8.4.13';
+  }
+  function currentPatchMeta() {
+    var patch = currentPatch();
+    var patches = currentSeries().patches || [];
+    for (var i = 0; i < patches.length; i++) if (patches[i].patch === patch) return patches[i];
+    return null;
+  }
+  function ensureInstallTarget() {
+    if (!releaseList().length) return;
+    if (!releaseSeries(state.install.series)) state.install.series = recommendedSeriesId();
+    var rel = currentSeries();
+    var patches = rel.patches || [];
+    var exists = false;
+    for (var i = 0; i < patches.length; i++) if (patches[i].patch === state.install.patch) exists = true;
+    if (!exists) state.install.patch = rel.latest || (patches[0] && patches[0].patch) || state.install.patch;
+  }
+  function policyMeta(series) {
+    var policy = series.policy || (series.lts ? 'lts' : 'innovation');
+    if (policy === 'eol' || series.is_eol) return { label: 'EOL', tone: 'err' };
+    if (policy === 'lts-new') return { label: 'LTS', tone: 'ok' };
+    if (policy === 'innovation') return { label: '创新版', tone: 'warn' };
+    return { label: 'LTS', tone: 'info' };
+  }
+  function seriesHint(series) {
+    var eol = String(series.eol || series.support_end || '');
+    if (series.is_eol || series.policy === 'eol') return { text: '已 EOL（' + eol + '）', tone: 'warn', extra: '' };
+    if (series.series === '26.10' || series.policy === 'innovation') {
+      return { text: '创新版 · 短期支持（至 ' + eol.slice(0, 7) + '）', tone: 'warn', extra: '不建议生产' };
+    }
+    if (series.series === '9.7' || series.policy === 'lts-new') return { text: '最新 LTS', tone: 'ok', extra: '' };
+    if (series.series === '8.4' || series.policy === 'lts') return { text: '推荐 · LTS 长期支持', tone: 'info', extra: '' };
+    return { text: 'LTS 长期支持', tone: 'muted', extra: '' };
+  }
+  function targetPatch() { return currentPatch(); }
   function fixedTarget() {
     return {
-      series: '8.4', patch: targetPatch(),
+      series: currentSeriesId(), patch: currentPatch(),
       basedir: '/www/server/mysql', datadir: '/www/server/data',
       socket: '/tmp/mysql.sock', port: 3306,
       cnf: '/etc/my.cnf', initd: '/etc/init.d/mysqld'
@@ -3535,16 +3606,35 @@
   }
 
   function installTargetCard() {
-    var target = fixedTarget();
-    var rel = releaseSeries('8.4');
-    var patchMeta = null;
-    ((rel && rel.patches) || []).forEach(function (patch) { if (patch.patch === target.patch) patchMeta = patch; });
-    var supportEnd = (rel && rel.support_end) || '2032-04-30';
-    return '<div class="sm-target-card"><div class="sm-target-badge">8.4</div><div class="sm-target-main">' +
-      '<div class="sm-target-name">MySQL ' + esc(target.patch) + UI.pill('LTS · 长期支持', 'info') + UI.pill('唯一可选版本线', 'muted') + '</div>' +
-      '<div class="sm-target-meta">' + (patchMeta ? esc(patchMeta.date || '') + ' 发布 · 安装包 ' + fmtBytes(patchMeta.size) : '官方二进制安装包') + ' · 支持至 ' + esc(supportEnd) + '</div>' +
-      '<div class="sm-target-meta">8.0 / 9.7 / 26.x 不再提供安装入口：插件只管理一个接管面板标准路径的 8.4 LTS 实例。</div>' +
-      '</div></div>';
+    var list = releaseList();
+    if (!list.length) return '<div class="sm-hint">尚未获取版本列表，请刷新后重试。</div>';
+    var current = currentSeries();
+    var activeId = currentSeriesId();
+    var patch = currentPatch();
+    var patchMeta = currentPatchMeta();
+    var policy = policyMeta(current);
+    var patches = current.patches || [];
+    var seriesHTML = list.map(function (item) {
+      var hint = seriesHint(item);
+      var itemPolicy = policyMeta(item);
+      return '<button type="button" class="sm-inst-series' + (item.series === activeId ? ' active' : '') + '" data-act="installSeries" data-series="' + esc(item.series) + '">' +
+        '<span class="sm-inst-series-top"><b>MySQL ' + esc(item.series) + '</b>' + UI.pill(itemPolicy.label, itemPolicy.tone) + '</span>' +
+        '<span class="sm-inst-series-hint ' + hint.tone + '">' + esc(hint.text) + '</span>' +
+        (hint.extra ? '<span class="sm-inst-series-extra">' + esc(hint.extra) + '</span>' : '') +
+        '<span class="sm-inst-series-latest">最新补丁 ' + esc(item.latest) + '</span>' +
+        '</button>';
+    }).join('');
+    var patchesHTML = patches.map(function (item) {
+      return '<button type="button" class="sm-inst-patch' + (item.patch === patch ? ' active' : '') + '" data-act="installPatch" data-patch="' + esc(item.patch) + '">' +
+        '<span class="v">' + esc(item.patch) + (item.patch === current.latest ? ' <span class="sm-badge info">最新</span>' : '') + '</span>' +
+        '<span class="m">' + esc(item.date || '') + ' · ' + fmtBytes(item.size) + '</span></button>';
+    }).join('');
+    return '<div class="sm-inst-versions"><div class="sm-inst-series-grid">' + seriesHTML + '</div>' +
+      '<div class="sm-inst-patch-head"><span class="sm-section-title">选择补丁</span><span class="sm-hint">' + esc(current.series) + ' 线 · 共 ' + patches.length + ' 个补丁，默认取最新</span></div>' +
+      '<div class="sm-inst-patch-list">' + patchesHTML + '</div>' +
+      '<div class="sm-inst-selected"><span class="sm-inst-selected-name">MySQL ' + esc(patch) + '</span>' + UI.pill(policy.label, policy.tone) +
+      '<span class="sm-hint">' + esc((patchMeta && patchMeta.date) || '') + ' 发布 · 安装包 ' + fmtBytes(patchMeta && patchMeta.size) + ' · 支持至 ' + esc(current.eol || current.support_end || '--') + '</span></div>' +
+      '</div>';
   }
 
   function installPathsHTML() {
@@ -3627,7 +3717,7 @@
     var html = '<div class="sm-view">';
     html += '<div class="sm-card"><div class="sm-card-body" style="padding:12px 14px"><div id="smInstallStepper">' + stepperHTML() + '</div></div></div>';
     html += '<div class="sm-install-layout"><div class="sm-install-main">';
-    html += card('目标版本', installTargetCard(), '<span class="sm-card-sub">仅 8.4 LTS</span>');
+    html += card('目标版本', installTargetCard(), '<span class="sm-card-sub">' + releaseList().length + ' 条版本线 · 单实例</span>');
     html += card('安装位置（面板标准路径）', installPathsHTML(), '<span class="sm-card-sub">不可修改</span>');
     html += card('安装预检', installPasswordHTML() + '<div class="sm-section-title" style="margin:14px 0 8px">预检结果</div><div id="smPreflight">' + preflightHTML() + '</div>', '<span class="sm-card-sub">只读检查</span>');
     if (inst.jobId) html += '<div class="sm-section-title">安装进度</div><div id="smInstallJob"></div>';
@@ -3677,7 +3767,7 @@
       }).join('') + '</div></div></div>';
     html += '<div class="sm-install-layout"><div class="sm-install-main">';
     html += card('更换版本 / 卸载',
-      '<div class="sm-manage-note">单实例模式下一次只能安装一个 MySQL 版本。更换版本必须先卸载当前实例，再重新进入安装向导；数据目录默认保留。</div>' +
+      '<div class="sm-manage-note">单实例模式下一次只能安装一个 MySQL 版本；已安装时不能再次安装，请先卸载当前实例，再重新进入安装向导。数据目录默认保留。</div>' +
       '<div class="sm-row" style="margin-top:12px;flex-wrap:wrap">' +
       '<button class="sm-btn danger sm" data-act="uninstall" data-ver="' + esc(info.v || '') + '">' + UI.icon('trash', 13) + '卸载当前实例</button>' +
       '<button class="sm-btn sm" data-act="gotoService">' + UI.icon('power', 13) + '服务管理</button>' +
@@ -3710,7 +3800,7 @@
     inst.checkError = null;
     var seq = ++inst.checkSeq;
     refreshPreflightBox();
-    api('install_check', { series: '8.4', patch: targetPatch(), method: 'binary' })
+    api('install_check', { series: currentSeriesId(), patch: currentPatch(), method: 'binary' })
       .then(function (data) {
         if (seq !== inst.checkSeq) return;
         inst.checking = false;
@@ -3742,7 +3832,7 @@
         var methods = results[2].ok ? results[2].data.methods || [] : [];
         var jobs = results[3].ok ? results[3].data.jobs || [] : [];
         state.data.install = { versions: versions, releases: releases, methods: methods, jobs: jobs };
-        state.install.patch = targetPatch();
+        ensureInstallTarget();
         syncVersionsFrom({ versions: versions, instance: versionData.instance || null, count: versionData.count });
         if (installedInstance()) {
           state.install.check = null;
@@ -4914,8 +5004,10 @@
     var target = fixedTarget();
     var passwordEl = $('#smInstRootPassword');
     var password = passwordEl ? passwordEl.value : '';
+    var series = check.series || target.series;
+    var policy = policyMeta(currentSeries()).label;
     var rows = [
-      ['版本', 'MySQL ' + (check.patch || target.patch) + '（8.4 LTS）'],
+      ['版本', 'MySQL ' + (check.patch || target.patch) + '（' + series + ' · ' + policy + '）'],
       ['安装方式', '官方二进制'],
       ['端口', String(plan.port || target.port)],
       ['安装目录', plan.basedir || target.basedir],
@@ -4932,7 +5024,7 @@
     }).then(function (ok) {
       if (!ok) return;
       api('install_start', {
-        series: '8.4', patch: check.patch || target.patch, method: 'binary',
+        series: series, patch: check.patch || target.patch, method: 'binary',
         port: plan.port || target.port,
         datadir: plan.datadir || target.datadir,
         basedir: plan.basedir || target.basedir,
@@ -5290,6 +5382,26 @@
           refreshJobBadge();
         }).catch(toastError);
       });
+    },
+    installSeries: function (el) {
+      var id = el.getAttribute('data-series');
+      var rel = releaseSeries(id);
+      if (!rel) return;
+      state.install.series = id;
+      state.install.patch = rel.latest || ((rel.patches || [])[0] || {}).patch || state.install.patch;
+      state.install.check = null;
+      state.install.checkError = null;
+      state.install.checking = false;
+      renderTab();
+    },
+    installPatch: function (el) {
+      var patch = el.getAttribute('data-patch');
+      if (!patch) return;
+      state.install.patch = patch;
+      state.install.check = null;
+      state.install.checkError = null;
+      state.install.checking = false;
+      renderTab();
     },
     installCheck: function () { runInstallCheck(); },
     installSubmit: function () { submitInstall(); },

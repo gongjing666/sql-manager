@@ -18,7 +18,9 @@ import sm_core as core
 
 DEFAULT_SERIES = '8.4'
 DEFAULT_PATCH = '8.4.13'
-ALLOWED_SERIES = ('8.0', '8.4', '9.7')
+# 允许安装的版本线：以 data/release_series.json 里存在的版本线为准（含 26.x 创新版）。
+# 单实例约束由 install_check 的「已存在实例」blocker 保证，而不是靠锁死版本。
+FALLBACK_SERIES = ('8.0', '8.4', '9.7', '26.10')
 
 
 class InstMixin(object):
@@ -109,7 +111,7 @@ class InstMixin(object):
                 'latest_binary': item.get('latest_binary'),
                 'policy': item.get('policy'), 'recommended': bool(item.get('recommended')),
                 'is_eol': item.get('policy') == 'eol',
-                'installable': series in ALLOWED_SERIES,
+                'installable': series in self.allowed_series(),
                 'note': item.get('note'), 'patches': [],
             }
         for patch in data.get('patches') or []:
@@ -230,13 +232,28 @@ class InstMixin(object):
         return data, fam, src, bin_
 
     # ---------------------------------------------------------------- 安装预检
+    def allowed_series(self):
+        '''允许安装的版本线（来自 release_series 数据，按版本号排序）。'''
+        meta = core.load_data('release_series.json', {}) or {}
+        series = [str(item.get('series') or '').strip()
+                  for item in (meta.get('items') or []) if item.get('series')]
+        series = [x for x in series if x]
+        if not series:
+            return list(FALLBACK_SERIES)
+        try:
+            series.sort(key=core.ver_tuple)
+        except Exception:
+            series.sort()
+        return series
+
     def _pick_patch(self, args):
         series = str(self._arg(args, 'series', '') or '').strip() or DEFAULT_SERIES
         patch = str(self._arg(args, 'patch', '') or '').strip() or DEFAULT_PATCH
         if not core.PATCH_RE.match(patch):
             return '', '', '补丁版本不合法'
-        if series not in ALLOWED_SERIES:
-            return '', '', '只支持 LTS 版本线：%s' % ' / '.join(ALLOWED_SERIES)
+        allowed = self.allowed_series()
+        if series not in allowed:
+            return '', '', '不支持的版本线：%s（可选 %s）' % (series, ' / '.join(allowed))
         if core.series_of(patch) != series:
             return '', '', '补丁版本 %s 不属于版本线 %s' % (patch, series)
         return series, patch, ''

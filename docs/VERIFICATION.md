@@ -104,6 +104,13 @@
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
 
+### 1.9.5 右列 sticky 收尾（1.1.5）
+
+- 右列 `position: sticky; top: 12px`，并 `max-height: calc(内容区高 - 24px); overflow-y: auto`；
+  页面滚动 600px 后右列 `top` 不变，三张卡均可通过右列内部滚动到达。
+- 右列可见框：1390×903 = 614px、1920×1080 = 766px；内容合计 987px（内部滚动）。
+- 本版同时把仓库 / 发布包 / 面板三者对齐（1.1.4 发布包为中间构建）。
+
 ### 1.9.4 配置页高度与弹层宽度（1.1.4）
 
 | 项 | 1.1.3 | 1.1.4 |

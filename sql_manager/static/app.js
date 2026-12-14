@@ -3059,7 +3059,7 @@
     layer.style.marginTop = '0px';
     layer.style.height = h + 'px';
     layer.style.top = Math.max(16, Math.round((vh - h) / 2)) + 'px';
-    // 宽度：1000px，水平居中；视口不足时取 vw-40，保证 left + width <= vw
+    // 宽度：1200px，水平居中；视口不足时取 vw-40，保证 left + width <= vw
     var layerW = Math.min(1200, Math.max(280, vw - 40));
     layer.style.width = layerW + 'px';
     layer.style.left = Math.round((vw - layerW) / 2) + 'px';

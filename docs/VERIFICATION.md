@@ -78,7 +78,7 @@
 
 | 项 | 结果 |
 |---|---|
-| 构建 | `index.html` **415,127 字节**，build hash **6791ebcce3c8**，version 1.1.0 |
+| 构建 | `index.html` **417,485 字节**，build hash **65d8376cbea1**（1.1.1 版本号注入后），源构建 hash `e9177cb3a2bd` |
 | 页签 | 9 个（overview / install / service / database / user / backup / config / monitor / logs） |
 | 浏览器原生控件 | `<select>` **0**、`type="checkbox"` **0**、`type="file"` **0**、`type="date"` **0**（发布包内文件实测 grep） |
 | 自绘控件 | 下拉/勾选/滚动条全部自绘，支持键盘、点击外部关闭；暴露 `.value/.checked/.disabled` 兼容业务代码 |
@@ -108,9 +108,9 @@
 
 | 项 | 值 |
 |---|---|
-| 发布包 | `dist/sql_manager-1.1.0.zip`，316,412 字节，43 个条目，顶层 `sql_manager/` |
-| sha256 | `076745b2a92c4ec3885c1291f3e415203dbb29e08845e87f44069c5c186da965` |
-| GitHub Release | <https://github.com/gongjing666/sql-manager/releases/tag/v1.1.0>（zip + .sha256） |
+| 发布包 | `dist/sql_manager-1.1.1.zip`，317,980 字节，43 个条目，顶层 `sql_manager/` |
+| sha256 | `346f0770c0c805622d617f31feb2e7ae1e6e58cbe638d8dbb1fd60937f3b7efc` |
+| GitHub Release | <https://github.com/gongjing666/sql-manager/releases/tag/v1.1.1>（zip + .sha256） |
 | 远端一致性 | 重新下载的资产与本地 zip 字节一致，sha256 相同 |
 | 面板原生页面 | `docs/assets/panel-native-database-page.png`（面板「数据库」页显示 `panel_demo_db`） |
 

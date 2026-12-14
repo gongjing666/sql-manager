@@ -1,0 +1,19 @@
+{
+  "id": 0,
+  "title": "数据库管理器",
+  "name": "sql_manager",
+  "type": "应用",
+  "ps": "一个插件管所有 MySQL：8.0/8.4/9.7 LTS 与 26.x 官方二进制安装、源码构建，my.cnf 版本感知配置与体检，服务/进程管理，库表与用户权限管理，逻辑与物理备份及计划任务，QPS/连接数/InnoDB 实时监控。非宝塔官方插件。",
+  "versions": "1.0.0",
+  "shell": "install.sh",
+  "checks": "plugin/sql_manager/sql_manager_main.py",
+  "author": "第三方维护",
+  "home": "",
+  "date": "2026-12-14",
+  "default": false,
+  "display": 0,
+  "not_substituted": [
+    "data|d",
+    "logs|d"
+  ]
+}

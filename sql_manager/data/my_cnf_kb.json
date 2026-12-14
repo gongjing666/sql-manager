@@ -1,0 +1,630 @@
+{
+ "_meta": {
+  "schema": 1,
+  "note": "my.cnf 变量知识库。type 决定编辑器控件；range 用于校验；recommend 给人看；series_min/series_max 限定适用版本线；tier=basic 时配置页默认展开。",
+  "doc": "https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html"
+ },
+ "innodb_buffer_pool_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "134217728",
+  "recommend": "物理内存的 60%~75%（专用数据库机）；与应用同机会降到 40%~50%",
+  "range": "5242880-",
+  "title": "InnoDB 缓冲池大小",
+  "brief": "缓存表数据与索引，MySQL 最重要的性能参数。命中率低于 99% 说明偏小。",
+  "tier": "basic",
+  "doc": "https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html#sysvar_innodb_buffer_pool_size"
+ },
+ "innodb_buffer_pool_instances": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "8",
+  "recommend": "每 1~2GB 缓冲池 1 个实例，8~16 之间收益递减",
+  "range": "1-64",
+  "title": "缓冲池实例数",
+  "brief": "多实例降低缓冲池互斥竞争；仅当缓冲池大于 1GB 时生效。",
+  "tier": "adv"
+ },
+ "innodb_redo_log_capacity": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "104857600",
+  "recommend": "缓冲池的 25%~50%，高写入负载取大",
+  "range": "8388608-",
+  "title": "Redo 日志容量",
+  "brief": "8.0.30+ 用单一容量参数替代 innodb_log_file_size；写入突发时更大容量减少 checkpoint 抖动。",
+  "tier": "basic",
+  "series_min": "8.0.30"
+ },
+ "innodb_log_file_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "50331648",
+  "recommend": "建议改用 innodb_redo_log_capacity（8.0.30+）；旧版本每文件 1~2GB",
+  "range": "4194304-",
+  "title": "Redo 日志单文件大小",
+  "brief": "8.0.30 起被 innodb_redo_log_capacity 取代，仅旧版本或兼容场景使用。",
+  "tier": "adv",
+  "series_max": "8.0.29"
+ },
+ "innodb_flush_log_at_trx_commit": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "1",
+   "2",
+   "0"
+  ],
+  "default": "1",
+  "recommend": "1（金融级持久）。允许崩溃丢 1 秒事务可设 2，性能提升明显",
+  "title": "事务提交刷盘策略",
+  "brief": "1=每次提交 fsync（最安全）；2=每秒刷盘；0=交给 OS。",
+  "tier": "basic"
+ },
+ "innodb_flush_method": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "fsync",
+   "O_DSYNC",
+   "O_DIRECT",
+   "O_DIRECT_NO_FSYNC"
+  ],
+  "default": "fsync",
+  "recommend": "O_DIRECT（Linux 专用机），可避免双缓冲；部分文件系统不支持",
+  "title": "刷盘方式",
+  "brief": "O_DIRECT 绕过 OS 页缓存，降低内存占用与双写开销。",
+  "tier": "basic"
+ },
+ "innodb_io_capacity": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "200",
+  "recommend": "SSD 800~2000；NVMe 4000+；机械盘 200",
+  "range": "100-",
+  "title": "后台 IO 能力",
+  "brief": "InnoDB 后台刷脏页速率基准，按存储介质设置。",
+  "tier": "adv"
+ },
+ "innodb_io_capacity_max": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "2000",
+  "recommend": "innodb_io_capacity 的 2~4 倍",
+  "range": "100-",
+  "title": "峰值 IO 能力",
+  "brief": "紧急刷脏页上限，过高会挤占前台 IO。",
+  "tier": "adv"
+ },
+ "innodb_lock_wait_timeout": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "50",
+  "recommend": "10~30（Web 应用）",
+  "range": "1-1073741824",
+  "title": "行锁等待超时（秒）",
+  "brief": "过长会导致请求堆积，过短会误伤长事务。",
+  "tier": "adv"
+ },
+ "innodb_file_per_table": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "1",
+  "recommend": "1（开启）",
+  "title": "独立表空间",
+  "brief": "每表独立 .ibd，便于回收空间与单表迁移。",
+  "tier": "basic"
+ },
+ "max_connections": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "151",
+  "recommend": "按 (并发峰值 × 每请求连接数) 估，PHP 短连接场景 300~1000",
+  "range": "1-100000",
+  "title": "最大连接数",
+  "brief": "超限报 Too many connections。配合 thread_cache_size 一起调。",
+  "tier": "basic"
+ },
+ "thread_cache_size": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "9",
+  "recommend": "max_connections 的 1/10，或 64~128",
+  "range": "0-16384",
+  "title": "线程缓存",
+  "brief": "缓存空闲线程，降低短连接建连开销。",
+  "tier": "adv"
+ },
+ "table_open_cache": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "4000",
+  "recommend": "表数量 × 2，4096~16384",
+  "range": "1-524288",
+  "title": "表缓存",
+  "brief": "缓存已打开的表句柄，过小会频繁 open/close。",
+  "tier": "adv"
+ },
+ "table_definition_cache": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "2000",
+  "recommend": "表数量 + 400，2000~8000",
+  "range": "400-524288",
+  "title": "表定义缓存",
+  "brief": "缓存 .frm/数据字典信息。",
+  "tier": "adv"
+ },
+ "tmp_table_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "16777216",
+  "recommend": "32M~128M，且与 max_heap_table_size 相等",
+  "range": "1024-",
+  "title": "内存临时表上限",
+  "brief": "超限转磁盘临时表，影响 GROUP BY / 大排序性能。",
+  "tier": "basic"
+ },
+ "max_heap_table_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "16777216",
+  "recommend": "与 tmp_table_size 保持一致",
+  "range": "16384-",
+  "title": "MEMORY 引擎表上限",
+  "brief": "同时限制用户创建的 MEMORY 表大小。",
+  "tier": "basic"
+ },
+ "sort_buffer_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "262144",
+  "recommend": "256K~2M，按连接分配，不宜过大",
+  "range": "32768-",
+  "title": "排序缓冲",
+  "brief": "每个排序连接独占分配；过大在并发高时会耗尽内存。",
+  "tier": "adv"
+ },
+ "join_buffer_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "262144",
+  "recommend": "256K~1M",
+  "range": "128-",
+  "title": "JOIN 缓冲",
+  "brief": "无索引关联时每个 JOIN 分配一次。",
+  "tier": "adv"
+ },
+ "read_buffer_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "131072",
+  "recommend": "128K~512K",
+  "range": "8192-",
+  "title": "顺序读缓冲",
+  "brief": "全表扫描按块读入的缓冲。",
+  "tier": "adv"
+ },
+ "read_rnd_buffer_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "262144",
+  "recommend": "256K~1M",
+  "range": "1-",
+  "title": "随机读缓冲",
+  "brief": "ORDER BY 后按行读取的缓冲。",
+  "tier": "adv"
+ },
+ "key_buffer_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "8388608",
+  "recommend": "无 MyISAM 表时保持 8M；有则按 MyISAM 索引总量给",
+  "range": "0-",
+  "title": "MyISAM 索引缓冲",
+  "brief": "仅对 MyISAM 有效，InnoDB 表不需要。",
+  "tier": "adv"
+ },
+ "slow_query_log": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "1（生产必开）",
+  "title": "慢查询日志",
+  "brief": "记录超过 long_query_time 的语句，是性能分析入口。",
+  "tier": "basic"
+ },
+ "long_query_time": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "10",
+  "recommend": "0.5~2，配合监控页看趋势",
+  "range": "0-",
+  "title": "慢查询阈值（秒）",
+  "brief": "支撑浮点；设为 0 会记录所有语句。",
+  "tier": "basic"
+ },
+ "slow_query_log_file": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "hostname-slow.log",
+  "recommend": "放在 datadir 下，如 /www/server/mysql_mgr/data/<patch>/slow.log",
+  "title": "慢查询日志路径",
+  "brief": "插件日志页会读取这里。",
+  "tier": "adv"
+ },
+ "log_queries_not_using_indexes": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "临时排查时开，长期开会写爆日志",
+  "title": "记录未用索引的语句",
+  "brief": "配合 long_query_time 使用。",
+  "tier": "adv"
+ },
+ "general_log": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "0（排查时临时开）",
+  "title": "通用查询日志",
+  "brief": "记录所有语句，I/O 与体积开销大。",
+  "tier": "adv"
+ },
+ "log_error": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "stderr",
+  "recommend": "datadir 下的 error.log",
+  "title": "错误日志路径",
+  "brief": "插件服务页与日志页依赖它。",
+  "tier": "basic"
+ },
+ "log_error_verbosity": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "1",
+   "2",
+   "3"
+  ],
+  "default": "2",
+  "recommend": "2",
+  "title": "错误日志级别",
+  "brief": "1=ERROR，2=+WARNING，3=+NOTE。",
+  "tier": "adv"
+ },
+ "log_bin": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "1（需要 PITR / 主从时必开）",
+  "title": "二进制日志",
+  "brief": "8.0 默认开启；开启后可做时间点恢复与复制。",
+  "tier": "basic"
+ },
+ "binlog_format": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "ROW",
+   "STATEMENT",
+   "MIXED"
+  ],
+  "default": "ROW",
+  "recommend": "ROW",
+  "title": "binlog 格式",
+  "brief": "ROW 最安全，支持大多数复制与恢复场景。",
+  "tier": "basic"
+ },
+ "binlog_expire_logs_seconds": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "2592000",
+  "recommend": "604800~2592000（7~30 天）",
+  "range": "0-",
+  "title": "binlog 保留秒数",
+  "brief": "到期自动清理；磁盘紧张时调小。",
+  "tier": "adv"
+ },
+ "max_binlog_size": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "1073741824",
+  "recommend": "256M~1G",
+  "range": "4096-",
+  "title": "单个 binlog 大小",
+  "brief": "超过即切换新文件。",
+  "tier": "adv"
+ },
+ "sync_binlog": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "0",
+   "1",
+   "N"
+  ],
+  "default": "1",
+  "recommend": "1（与 innodb_flush_log_at_trx_commit=1 配套）",
+  "title": "binlog 刷盘",
+  "brief": "1=每次提交刷盘，双一配置的一半。",
+  "tier": "adv"
+ },
+ "character_set_server": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "utf8mb4",
+   "utf8",
+   "latin1"
+  ],
+  "default": "utf8mb4",
+  "recommend": "utf8mb4",
+  "title": "服务端字符集",
+  "brief": "utf8mb4 完整支持 emoji 与 4 字节字符；建库时的默认值。",
+  "tier": "basic"
+ },
+ "collation_server": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "utf8mb4_0900_ai_ci",
+   "utf8mb4_general_ci",
+   "utf8mb4_unicode_ci"
+  ],
+  "default": "utf8mb4_0900_ai_ci",
+  "recommend": "utf8mb4_0900_ai_ci（8.0+）",
+  "title": "服务端排序规则",
+  "brief": "0900_ai_ci 为 8.0 起的 Unicode 9.0 规则，大小写与重音不敏感。",
+  "tier": "basic"
+ },
+ "authentication_policy": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "*,,",
+  "recommend": "*,（默认即可）；需要双因素时 *,sha2",
+  "title": "认证策略（8.0.27+）",
+  "brief": "新语法替代 default_authentication_plugin；9.x 起只能 caching_sha2_password。",
+  "tier": "adv",
+  "series_min": "8.0.27"
+ },
+ "default_authentication_plugin": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "caching_sha2_password",
+   "mysql_native_password",
+   "sha256_password"
+  ],
+  "default": "caching_sha2_password",
+  "recommend": "caching_sha2_password（除非旧客户端必须兼容）",
+  "title": "默认认证插件（旧）",
+  "brief": "8.4 起废弃，9.x 移除 mysql_native_password；老应用升级前需迁移账号。",
+  "tier": "adv",
+  "series_max": "8.4.99"
+ },
+ "skip_name_resolve": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "1（授权表用 IP 或 % 时）",
+  "title": "跳过反解",
+  "brief": "关闭 DNS 反解，避免连接抖动；开启后授权表里主机名不再生效。",
+  "tier": "basic"
+ },
+ "lower_case_table_names": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "0",
+  "recommend": "Linux 保持 0；不能事后改（初始化时确定）",
+  "title": "表名大小写策略",
+  "brief": "仅初始化时生效，改动需重灌数据目录。",
+  "tier": "adv"
+ },
+ "sql_mode": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+  "recommend": "保持默认严格模式；迁移旧应用时才放宽",
+  "title": "SQL 模式",
+  "brief": "严格模式能尽早暴露数据截断等问题。",
+  "tier": "adv"
+ },
+ "max_allowed_packet": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "67108864",
+  "recommend": "64M~256M（有批量导入时调大）",
+  "range": "1024-",
+  "title": "单包上限",
+  "brief": "大字段写入或 mysqldump 恢复时报 packet too large 需调大。",
+  "tier": "basic"
+ },
+ "wait_timeout": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "28800",
+  "recommend": "600~1800（短连接应用）",
+  "range": "1-",
+  "title": "空闲连接超时（秒）",
+  "brief": "避免大量 Sleeping 连接占满 max_connections。",
+  "tier": "basic"
+ },
+ "interactive_timeout": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "28800",
+  "recommend": "与 wait_timeout 一致",
+  "range": "1-",
+  "title": "交互连接超时（秒）",
+  "brief": "仅作用于交互式客户端。",
+  "tier": "adv"
+ },
+ "connect_timeout": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "10",
+  "recommend": "10",
+  "range": "1-",
+  "title": "握手超时（秒）",
+  "brief": "网络差时可适当调大。",
+  "tier": "adv"
+ },
+ "max_connect_errors": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "100",
+  "recommend": "100~10000",
+  "range": "1-",
+  "title": "连接错误上限",
+  "brief": "超限主机会被拉黑，需 FLUSH HOSTS 解除。",
+  "tier": "adv"
+ },
+ "group_concat_max_len": {
+  "section": "mysqld",
+  "type": "size",
+  "default": "1024",
+  "recommend": "1M~8M（有 GROUP_CONCAT 需求时）",
+  "range": "4-",
+  "title": "GROUP_CONCAT 上限",
+  "brief": "超限会静默截断，排查困难。",
+  "tier": "adv"
+ },
+ "event_scheduler": {
+  "section": "mysqld",
+  "type": "enum",
+  "options": [
+   "ON",
+   "OFF"
+  ],
+  "default": "OFF",
+  "recommend": "按需",
+  "title": "事件调度器",
+  "brief": "开启后 EVENT 才会按时执行。",
+  "tier": "adv"
+ },
+ "performance_schema": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "1",
+  "recommend": "1（监控与诊断依赖）",
+  "title": "performance_schema",
+  "brief": "提供锁等待、语句统计等；关闭可省内存但失去诊断能力。",
+  "tier": "basic"
+ },
+ "secure_file_priv": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "/var/lib/mysql-files",
+  "recommend": "指定专用目录；允许导入导出时勿设为空",
+  "title": "文件导入导出目录",
+  "brief": "为空表示不限制路径（不安全），NULL 表示禁用。",
+  "tier": "adv"
+ },
+ "require_secure_transport": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "公网暴露时设为 1",
+  "title": "强制加密传输",
+  "brief": "要求 TLS 或 socket，公网实例建议开启。",
+  "tier": "adv"
+ },
+ "bind_address": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "*",
+  "recommend": "仅本机应用填 127.0.0.1；对外服务再开 0.0.0.0",
+  "title": "监听地址",
+  "brief": "缩小暴露面最有效的一步。",
+  "tier": "basic"
+ },
+ "port": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "3306",
+  "recommend": "3306 起的空闲端口；多实例必须不同",
+  "range": "1-65535",
+  "title": "监听端口",
+  "brief": "插件安装时自动分配未占用端口。",
+  "tier": "basic"
+ },
+ "datadir": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "",
+  "recommend": "由插件安装时指定（/www/server/mysql_mgr/data/<patch>）",
+  "title": "数据目录",
+  "brief": "改动需迁移数据并重初始化，插件内只读展示。",
+  "tier": "basic",
+  "readonly": true
+ },
+ "socket": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "/tmp/mysql.sock",
+  "recommend": "由插件管理（/www/server/sql_manager/run/<patch>/mysql.sock）",
+  "title": "Unix socket",
+  "brief": "本地连接用，避免走 TCP。",
+  "tier": "adv",
+  "readonly": true
+ },
+ "basedir": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "",
+  "recommend": "由插件管理",
+  "title": "安装根目录",
+  "brief": "二进制所在目录。",
+  "tier": "adv",
+  "readonly": true
+ },
+ "pid_file": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "",
+  "recommend": "由插件管理",
+  "title": "PID 文件",
+  "brief": "服务启停依赖。",
+  "tier": "adv",
+  "readonly": true
+ },
+ "user": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "mysql",
+  "recommend": "mysql",
+  "title": "运行用户",
+  "brief": "降权运行，插件安装时创建。",
+  "tier": "adv"
+ },
+ "server_id": {
+  "section": "mysqld",
+  "type": "num",
+  "default": "1",
+  "recommend": "主从复制时全集群唯一",
+  "range": "1-4294967295",
+  "title": "服务器 ID",
+  "brief": "复制拓扑内必须唯一。",
+  "tier": "adv"
+ },
+ "read_only": {
+  "section": "mysqld",
+  "type": "bool",
+  "default": "0",
+  "recommend": "只读从库设为 1",
+  "title": "只读模式",
+  "brief": "普通账号不可写，复制线程不受限。",
+  "tier": "adv"
+ },
+ "tls_version": {
+  "section": "mysqld",
+  "type": "str",
+  "default": "TLSv1.2,TLSv1.3",
+  "recommend": "TLSv1.2,TLSv1.3",
+  "title": "TLS 版本",
+  "brief": "禁用 TLSv1.0/1.1。",
+  "tier": "adv"
+ }
+}

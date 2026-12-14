@@ -1,0 +1,175 @@
+{
+  "schema": 2,
+  "source": "cdn.mysql.com 官方 .md5 文件（逐个拉取）与 HEAD Content-Length",
+  "fetched_at": 1797200000,
+  "fetch_url": "https://dev.mysql.com/downloads/mysql/",
+  "note": "patches 里的 md5/size 均为官方 .md5 文件与 HEAD 实测值；插件每次下载仍会重新拉 .md5 比对，不依赖此缓存。",
+  "patches": [
+    {
+      "series": "8.0",
+      "patch": "8.0.46",
+      "date": "2026-04-21",
+      "lts": true,
+      "url": "https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-linux-glibc2.17-x86_64.tar.xz",
+      "md5": "0a5bf012d087ce97c43d446e4528fe31",
+      "size": 872083116,
+      "minimal": {
+        "url": "https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-linux-glibc2.17-x86_64-minimal.tar.xz",
+        "md5": "d8ec6c48d02e88759eef61c51a6da07d",
+        "size": 61608108
+      },
+      "verified": true,
+      "note": "8.0 线最后一个补丁（EOL 前收尾）；cdn archives 无此包，仅在 Downloads 路径提供"
+    },
+    {
+      "series": "8.0",
+      "patch": "8.0.44",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.44-linux-glibc2.17-x86_64.tar.xz",
+      "md5": "89c7f650e33c094f4daf75899f39e2c2",
+      "size": 870940960,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.44-linux-glibc2.17-x86_64-minimal.tar.xz",
+        "md5": "c1d2bef2c54b2ff6caa778efd56bc4a1",
+        "size": 61210260
+      },
+      "verified": true
+    },
+    {
+      "series": "8.0",
+      "patch": "8.0.43",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.43-linux-glibc2.17-x86_64.tar.xz",
+      "md5": "ccdd49d0a7a5f29027180a042afcc609",
+      "size": 870071660,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.43-linux-glibc2.17-x86_64-minimal.tar.xz",
+        "md5": "4e637786807ea06006cf7a600f897b45",
+        "size": 61135184
+      },
+      "verified": true
+    },
+    {
+      "series": "8.4",
+      "patch": "8.4.13",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "a9df9b2879009eb0bfdb9ece3315a3b1",
+      "size": 834116500,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "fb536f5d26e3e43e933aec34679c0740",
+        "size": 79753532
+      },
+      "verified": true
+    },
+    {
+      "series": "8.4",
+      "patch": "8.4.11",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.11-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "c5a7dabc8c0d91b5974d2ca43872aeeb",
+      "size": 832331100,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.11-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "3358302178e35d893f14fc49be542847",
+        "size": 79777440
+      },
+      "verified": true
+    },
+    {
+      "series": "8.4",
+      "patch": "8.4.10",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.10-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "70f4942b84f69ce97dcf175c8e0b7a68",
+      "size": 831575468,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.10-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "a4ab34055b5294845b472e511b23b54f",
+        "size": 80041064
+      },
+      "verified": true
+    },
+    {
+      "series": "8.4",
+      "patch": "8.4.9",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.9-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "866f62c31886b4aedd42f4d168e4a7fe",
+      "size": 831664608,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.9-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "b200f88ba3fac378587c0728e85979c0",
+        "size": 80073644
+      },
+      "verified": true
+    },
+    {
+      "series": "9.7",
+      "patch": "9.7.4",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "dbc4f76f6bedab22a136af9ed846b2cf",
+      "size": 987094240,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.4-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "99d1c13647e779549b804ce4dff6e88b",
+        "size": 83229976
+      },
+      "verified": true
+    },
+    {
+      "series": "9.7",
+      "patch": "9.7.2",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.2-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "fdf198c9a51b1f96220301b1563eb5bc",
+      "size": 981606560,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.2-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "fd5dacf5177894fbe527f0cce132147e",
+        "size": 83167220
+      },
+      "verified": true
+    },
+    {
+      "series": "9.7",
+      "patch": "9.7.1",
+      "date": "",
+      "lts": true,
+      "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.1-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "18abe52f40af534e611ce02ee8ecaa8d",
+      "size": 978752220,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.1-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "cdd5bc9735c87bdfa3019b7ba2c25c47",
+        "size": 83047712
+      },
+      "verified": true
+    },
+    {
+      "series": "26.10",
+      "patch": "26.10.0",
+      "date": "",
+      "lts": false,
+      "url": "https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "28f3047c93e0a43d471d008eb7a08851",
+      "size": 1170544760,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "5849500707bcd9babfa55c91e5760b7b",
+        "size": 87568840
+      },
+      "verified": true
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+ "_meta": {
+  "schema": 1,
+  "note": "监控采集的 SHOW GLOBAL STATUS 指标与派生指标定义。采集器每 5 秒一次，落盘为 每分钟聚合点。"
+ },
+ "interval": 5,
+ "retention_days": 7,
+ "raw": [
+  "Queries",
+  "Questions",
+  "Com_select",
+  "Com_insert",
+  "Com_update",
+  "Com_delete",
+  "Com_commit",
+  "Com_rollback",
+  "Threads_connected",
+  "Threads_running",
+  "Threads_created",
+  "Connections",
+  "Aborted_connects",
+  "Aborted_clients",
+  "Innodb_buffer_pool_read_requests",
+  "Innodb_buffer_pool_reads",
+  "Innodb_buffer_pool_pages_free",
+  "Innodb_buffer_pool_pages_total",
+  "Innodb_data_reads",
+  "Innodb_data_writes",
+  "Innodb_data_read",
+  "Innodb_data_written",
+  "Innodb_os_log_written",
+  "Innodb_row_lock_waits",
+  "Innodb_row_lock_time",
+  "Innodb_deadlocks",
+  "Innodb_log_waits",
+  "Slow_queries",
+  "Uptime",
+  "Open_tables",
+  "Opened_tables",
+  "Table_locks_waited",
+  "Created_tmp_disk_tables",
+  "Bytes_received",
+  "Bytes_sent",
+  "Qcache_hits",
+  "Max_used_connections"
+ ],
+ "derived": {
+  "qps": {
+   "from": "Questions",
+   "kind": "rate",
+   "title": "每秒查询数",
+   "unit": "q/s"
+  },
+  "tps": {
+   "from": "Com_commit+Com_rollback",
+   "kind": "rate",
+   "title": "每秒事务数",
+   "unit": "t/s"
+  },
+  "conns": {
+   "from": "Threads_connected",
+   "kind": "gauge",
+   "title": "当前连接数",
+   "unit": ""
+  },
+  "threads_running": {
+   "from": "Threads_running",
+   "kind": "gauge",
+   "title": "活跃线程",
+   "unit": ""
+  },
+  "hit_rate": {
+   "from": "1 - Innodb_buffer_pool_reads/Innodb_buffer_pool_read_requests",
+   "kind": "ratio",
+   "title": "缓冲池命中率",
+   "unit": "%"
+  },
+  "slow_rate": {
+   "from": "Slow_queries",
+   "kind": "rate",
+   "title": "慢查询速率",
+   "unit": "/s"
+  },
+  "bps_in": {
+   "from": "Bytes_received",
+   "kind": "rate",
+   "title": "入流量",
+   "unit": "B/s"
+  },
+  "bps_out": {
+   "from": "Bytes_sent",
+   "kind": "rate",
+   "title": "出流量",
+   "unit": "B/s"
+  },
+  "selects": {
+   "from": "Com_select",
+   "kind": "rate",
+   "title": "SELECT 速率",
+   "unit": "/s"
+  },
+  "inserts": {
+   "from": "Com_insert",
+   "kind": "rate",
+   "title": "INSERT 速率",
+   "unit": "/s"
+  },
+  "updates": {
+   "from": "Com_update",
+   "kind": "rate",
+   "title": "UPDATE 速率",
+   "unit": "/s"
+  },
+  "deletes": {
+   "from": "Com_delete",
+   "kind": "rate",
+   "title": "DELETE 速率",
+   "unit": "/s"
+  },
+  "deadlocks": {
+   "from": "Innodb_deadlocks",
+   "kind": "delta",
+   "title": "死锁次数",
+   "unit": ""
+  }
+ },
+ "health": [
+  {
+   "id": "hit_rate",
+   "title": "缓冲池命中率",
+   "ok": ">=99",
+   "warn": ">=97",
+   "unit": "%",
+   "fix": "增大 innodb_buffer_pool_size"
+  },
+  {
+   "id": "conns",
+   "title": "连接使用率",
+   "ok": "<70",
+   "warn": "<85",
+   "unit": "%",
+   "fix": "调大 max_connections 或排查连接泄漏"
+  },
+  {
+   "id": "tmp_disk",
+   "title": "磁盘临时表占比",
+   "ok": "<10",
+   "warn": "<25",
+   "unit": "%",
+   "fix": "增大 tmp_table_size/max_heap_table_size"
+  },
+  {
+   "id": "slow_rate",
+   "title": "慢查询速率",
+   "ok": "0",
+   "warn": "<1",
+   "unit": "/s",
+   "fix": "查看慢查询日志与索引"
+  }
+ ]
+}

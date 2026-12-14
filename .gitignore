@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+dist/*.zip
+dist/*.sha256
+node_modules/
+.DS_Store
+*.log
+tmp/
+docs/assets/*.tmp.png

@@ -1,0 +1,128 @@
+{
+  "schema": 2,
+  "updated_at": "2026-12-14",
+  "source": "endoflife.date/api/mysql.json + dev.mysql.com/doc/relnotes + cdn.mysql.com 官方 .md5/HEAD 实测",
+  "cadence": "LTS 每 2 年一个大版本（8.0→8.4→9.7），创新版每季度；2026 起改用 年份.月份 编号（26.7 / 26.10 …）",
+  "items": [
+    {
+      "series": "8.0",
+      "title": "MySQL 8.0",
+      "kind": "lts",
+      "lts": true,
+      "release_date": "2018-04-19",
+      "lts_since": "2023-07-18",
+      "eol": "2026-04-30",
+      "support_end": "2025-04-30",
+      "latest": "8.0.46",
+      "latest_binary": "8.0.46",
+      "policy": "eol",
+      "recommended": false,
+      "note": "已 EOL（2026-04-30 停止维护）。cdn archives 下没有 8.0.46 的 x86_64 tarball，但 cdn.mysql.com/Downloads/MySQL-8.0/ 仍提供（glibc2.17 x86_64 872,083,116 字节，minimal 61,608,108 字节）；EOL 后可能随时下线，插件同时支持源码构建与已有安装包离线导入。",
+      "latest_date": "2026-04-21"
+    },
+    {
+      "series": "8.4",
+      "title": "MySQL 8.4 LTS",
+      "kind": "lts",
+      "lts": true,
+      "release_date": "2024-04-30",
+      "eol": "2032-04-30",
+      "support_end": "2029-04-30",
+      "latest": "8.4.13",
+      "latest_binary": "8.4.13",
+      "policy": "lts",
+      "recommended": true,
+      "note": "当前生产首选：生态兼容性最好（Django/WordPress/主流 ORM 均已适配），支持期到 2032。默认认证插件 caching_sha2_password，mysql_native_password 默认禁用。",
+      "latest_date": "2026-10-20"
+    },
+    {
+      "series": "9.7",
+      "title": "MySQL 9.7 LTS",
+      "kind": "lts",
+      "lts": true,
+      "release_date": "2026-04-21",
+      "eol": "2034-04-30",
+      "support_end": "2031-04-30",
+      "latest": "9.7.4",
+      "latest_binary": "9.7.4",
+      "policy": "lts-new",
+      "recommended": true,
+      "note": "最新 LTS，支持期最长（2034）。mysql_native_password 已彻底移除，仅 caching_sha2_password / sha256_password；8.0 老应用升级前需先改认证方式。",
+      "latest_date": "2026-10-20"
+    },
+    {
+      "series": "26.10",
+      "title": "MySQL 26.10（创新版）",
+      "kind": "innovation",
+      "lts": false,
+      "release_date": "2026-10-20",
+      "eol": "2027-01-20",
+      "support_end": "2026-10-20",
+      "latest": "26.10.0",
+      "latest_binary": "26.10.0",
+      "policy": "innovation",
+      "recommended": false,
+      "note": "首个采用 年份.月份 新编号的版本，非 LTS。适合验证新特性，不建议生产长期使用；下一个创新版发布后即停止维护。",
+      "latest_date": "2026-10-20"
+    }
+  ],
+  "eol_innovation": [
+    {
+      "series": "9.0",
+      "eol": "2024-10-15"
+    },
+    {
+      "series": "9.1",
+      "eol": "2025-01-21"
+    },
+    {
+      "series": "9.2",
+      "eol": "2025-04-15"
+    },
+    {
+      "series": "9.3",
+      "eol": "2025-07-22"
+    },
+    {
+      "series": "9.4",
+      "eol": "2025-10-21"
+    },
+    {
+      "series": "9.5",
+      "eol": "2026-01-20"
+    },
+    {
+      "series": "9.6",
+      "eol": "2026-04-21"
+    },
+    {
+      "series": "26.7",
+      "eol": "2026-10-20"
+    }
+  ],
+  "tarball": {
+    "url_template": "https://cdn.mysql.com/archives/mysql-{series}/{file}",
+    "file_template": "mysql-{patch}-linux-glibc{glibc}-x86_64{suffix}.tar.xz",
+    "glibc": {
+      "8.0": "2.17",
+      "8.4": "2.28",
+      "9.7": "2.28",
+      "26.10": "2.28"
+    },
+    "suffix": {
+      "full": "",
+      "minimal": "-minimal"
+    },
+    "md5_url_template": "{url}.md5",
+    "signature_url_template": "{url}.asc",
+    "gpg_key_url": "https://repo.mysql.com/RPM-GPG-KEY-mysql-2023",
+    "gpg_key_id": "BCA43417C3B485DD128EC6D4B7B3B788A8D3785C",
+    "verify": "下载后先比对官方 .md5，再用 MySQL Release Engineering 公钥校验 .asc 分离签名（gpg --verify）"
+  },
+  "sources": [
+    "https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-46.html",
+    "https://docs.oracle.com/cd/E17952_01/mysql-8.4-relnotes-en/news-8-4-13.html",
+    "https://docs.oracle.com/cd/E17952_01/mysql-9.7-relnotes-en/news-9-7-4.html",
+    "https://www.oracle.com/us/support/library/lifetime-support-technology-069183.pdf"
+  ]
+}

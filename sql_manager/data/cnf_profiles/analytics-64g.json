@@ -1,0 +1,57 @@
+{
+ "id": "analytics-64g",
+ "title": "分析/报表（64GB+ 内存）",
+ "desc": "偏 OLAP 与批量导入：超大缓冲池与临时表，放宽连接超时，binlog 保留缩短。",
+ "mem_gb": [
+  64,
+  512
+ ],
+ "for_series": [
+  "8.0",
+  "8.4",
+  "9.7",
+  "26.10"
+ ],
+ "cpu": "32 核以上",
+ "items": {
+  "innodb_buffer_pool_size": "51539607552",
+  "innodb_buffer_pool_instances": "32",
+  "max_connections": "500",
+  "thread_cache_size": "128",
+  "table_open_cache": "32768",
+  "table_definition_cache": "16384",
+  "tmp_table_size": "1073741824",
+  "max_heap_table_size": "1073741824",
+  "sort_buffer_size": "4194304",
+  "join_buffer_size": "8388608",
+  "read_buffer_size": "1048576",
+  "read_rnd_buffer_size": "4194304",
+  "innodb_io_capacity": "4000",
+  "innodb_io_capacity_max": "12000",
+  "innodb_flush_method": "O_DIRECT",
+  "innodb_flush_log_at_trx_commit": "2",
+  "sync_binlog": "100",
+  "slow_query_log": "1",
+  "long_query_time": "2",
+  "max_allowed_packet": "536870912",
+  "wait_timeout": "3600",
+  "binlog_expire_logs_seconds": "259200",
+  "performance_schema": "1",
+  "group_concat_max_len": "8388608"
+ },
+ "series_items": {
+  "8.0": {
+   "innodb_log_file_size": "8589934592"
+  },
+  "8.4": {
+   "innodb_redo_log_capacity": "17179869184"
+  },
+  "9.7": {
+   "innodb_redo_log_capacity": "17179869184"
+  },
+  "26.10": {
+   "innodb_redo_log_capacity": "17179869184"
+  }
+ },
+ "drop": []
+}

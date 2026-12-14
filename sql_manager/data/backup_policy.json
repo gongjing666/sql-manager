@@ -1,0 +1,53 @@
+{
+ "_meta": {
+  "schema": 1,
+  "note": "备份默认策略与工具参数。物理备份为 datadir 打包（FLUSH TABLES WITH READ LOCK 保证一致性），恢复需停实例。"
+ },
+ "defaults": {
+  "cron": "0 3 * * *",
+  "keep": 7,
+  "type": "logical",
+  "compress": true,
+  "retention_days": 14,
+  "lock_tables": false,
+  "single_transaction": true
+ },
+ "limits": {
+  "max_concurrent": 1,
+  "min_free_gb": 5,
+  "max_file_gb": 200
+ },
+ "logical": {
+  "tool": "mysqldump",
+  "args": [
+   "--single-transaction",
+   "--quick",
+   "--routines",
+   "--events",
+   "--triggers",
+   "--set-gtid-purged=OFF",
+   "--default-character-set=utf8mb4",
+   "--hex-blob",
+   "--no-tablespaces"
+  ],
+  "per_db_args": [
+   "--databases"
+  ],
+  "note": "单事务快照，不锁表；含存储过程/事件/触发器；恢复用 mysql 客户端导入。"
+ },
+ "physical": {
+  "tool": "tar",
+  "args": [
+   "-cJf"
+  ],
+  "note": "FLUSH TABLES WITH READ LOCK + 文件系统快照/打包；仅 InnoDB 建议，恢复需停服务后用备份覆盖 datadir。"
+ },
+ "restore": {
+  "drop_first_required": true,
+  "note": "恢复到已有库需先确认覆盖，插件默认不删除原库，由用户显式勾选。"
+ },
+ "verify": {
+  "method": "gzip/zstd 完整性 + 头部 SQL 特征 + 可选 mysql --force 空跑",
+  "note": "verify 只做结构校验，不做全量导入。"
+ }
+}

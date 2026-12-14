@@ -1,0 +1,218 @@
+{
+ "schema": 2,
+ "note": "按包管理器给出依赖矩阵。packages 支持 a|b 备选；#cmd 表示以命令是否存在判定（pkg-config 这类虚拟包）。source 段用于源码构建，binary 段用于官方二进制运行的运行时库。",
+ "min_cmake": "3.16",
+ "source": {
+  "apt": {
+   "Debian_12": {},
+   "Debian_13": {},
+   "packages": [
+    "build-essential",
+    "cmake",
+    "bison",
+    "libncurses-dev|libncurses5-dev",
+    "libaio-dev",
+    "libnuma-dev",
+    "libssl-dev",
+    "libcurl4-openssl-dev|libcurl-dev",
+    "libtirpc-dev",
+    "rpcsvc-proto",
+    "pkg-config",
+    "libzstd-dev",
+    "liblz4-dev",
+    "zlib1g-dev",
+    "libicu-dev",
+    "libedit-dev",
+    "libreadline-dev",
+    "libevent-dev",
+    "libmecab-dev",
+    "libldap2-dev",
+    "libsasl2-dev",
+    "libkrb5-dev",
+    "libprotobuf-dev",
+    "protobuf-compiler",
+    "libfido2-dev",
+    "libudev-dev",
+    "libsystemd-dev",
+    "numactl",
+    "procps"
+   ]
+  },
+  "dnf": {
+   "packages": [
+    "gcc",
+    "gcc-c++",
+    "cmake",
+    "bison",
+    "ncurses-devel",
+    "libaio-devel",
+    "numactl-devel",
+    "openssl-devel",
+    "libcurl-devel",
+    "libtirpc-devel",
+    "rpcgen",
+    "pkgconf-pkg-config",
+    "libzstd-devel",
+    "lz4-devel",
+    "zlib-devel",
+    "libicu-devel",
+    "libedit-devel",
+    "readline-devel",
+    "libevent-devel",
+    "mecab-devel",
+    "openldap-devel",
+    "cyrus-sasl-devel",
+    "krb5-devel",
+    "protobuf-devel",
+    "protobuf-compiler",
+    "libfido2-devel",
+    "systemd-devel",
+    "make",
+    "which"
+   ],
+   "enable_repos": [
+    "crb|powertools"
+   ],
+   "optional_repos": [
+    "epel"
+   ]
+  },
+  "yum": {
+   "packages": [
+    "gcc",
+    "gcc-c++",
+    "cmake",
+    "bison",
+    "ncurses-devel",
+    "libaio-devel",
+    "numa-devel|numactl-devel",
+    "openssl-devel",
+    "libcurl-devel",
+    "libtirpc-devel",
+    "rpcgen",
+    "pkgconfig",
+    "libzstd-devel|lz4-devel",
+    "zlib-devel",
+    "libicu-devel",
+    "libedit-devel",
+    "readline-devel",
+    "libevent-devel",
+    "openldap-devel",
+    "cyrus-sasl-devel",
+    "krb5-devel",
+    "protobuf-devel",
+    "protobuf-compiler",
+    "make",
+    "which"
+   ],
+   "optional_repos": [
+    "epel"
+   ]
+  }
+ },
+ "binary": {
+  "apt": {
+   "Debian_13": [
+    "libaio1t64",
+    "libnuma1",
+    "libtinfo6",
+    "libssl3t64|libssl3",
+    "zlib1g",
+    "libstdc++6",
+    "libgcc-s1",
+    "procps"
+   ],
+   "Debian_12": [
+    "libaio1",
+    "libnuma1",
+    "libtinfo6",
+    "libssl3",
+    "zlib1g",
+    "libstdc++6",
+    "libgcc-s1"
+   ],
+   "packages": [
+    "libaio1t64|libaio1",
+    "libnuma1",
+    "libtinfo6",
+    "libssl3t64|libssl3",
+    "zlib1g",
+    "libstdc++6",
+    "libgcc-s1",
+    "procps"
+   ]
+  },
+  "dnf": {
+   "packages": [
+    "libaio",
+    "numactl-libs",
+    "ncurses-libs",
+    "openssl-libs",
+    "zlib",
+    "libstdc++",
+    "procps-ng"
+   ]
+  },
+  "yum": {
+   "packages": [
+    "libaio",
+    "numactl-libs",
+    "ncurses-libs",
+    "openssl-libs",
+    "zlib",
+    "libstdc++",
+    "procps-ng"
+   ]
+  }
+ },
+ "source_libs": {
+  "note": "系统库版本不足时需要源码兜底（插件默认不自动编译，只给出提示）。",
+  "cmake": "3.16",
+  "openssl": "1.1.1",
+  "curl": "7.29.0",
+  "icu": "60.3",
+  "zstd": "1.2.0",
+  "lz4": "1.7.5"
+ },
+ "boost": {
+  "8.0": "8.0 需要 Boost 1.73+：cmake 加 -DDOWNLOAD_BOOST=1 -DWITH_BOOST=<dir>，或用发行版 boost 开发包（libboost-all-dev / boost-devel）",
+  "8.4": "8.4 源码包内已自带 Boost 头文件（extra/boost），无需额外下载",
+  "9.7": "9.7 同样自带 Boost，无需额外下载",
+  "26.10": "26.x 同样自带 Boost，无需额外下载"
+ },
+ "cmake_args": {
+  "common": [
+   "-DCMAKE_INSTALL_PREFIX={basedir}",
+   "-DMYSQL_DATADIR={datadir}",
+   "-DSYSCONFDIR={basedir}/etc",
+   "-DWITH_UNIT_TESTS=OFF",
+   "-DWITH_MECAB=system",
+   "-DWITH_SSL=system",
+   "-DWITH_ZLIB=system",
+   "-DWITH_ZSTD=system",
+   "-DWITH_LZ4=system",
+   "-DWITH_ICU=system",
+   "-DWITH_EDITLINE=bundled",
+   "-DENABLED_LOCAL_INFILE=OFF",
+   "-DINSTALL_MANDIR={basedir}/share/man",
+   "-DINSTALL_MYSQLTESTDIR="
+  ],
+  "8.0": [
+   "-DWITH_BOOST={build}/boost",
+   "-DDOWNLOAD_BOOST=1",
+   "-DWITH_ROUTER=OFF"
+  ],
+  "8.4": [
+   "-DWITH_ROUTER=OFF",
+   "-DMYSQL_SERVER_SUFFIX=-sm"
+  ],
+  "9.7": [
+   "-DWITH_ROUTER=OFF",
+   "-DMYSQL_SERVER_SUFFIX=-sm"
+  ],
+  "26.10": [
+   "-DWITH_ROUTER=OFF",
+   "-DMYSQL_SERVER_SUFFIX=-sm"
+  ]
+ }
+}

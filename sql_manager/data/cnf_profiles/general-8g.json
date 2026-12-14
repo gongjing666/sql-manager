@@ -1,0 +1,53 @@
+{
+ "id": "general-8g",
+ "title": "通用生产（4~16GB 内存）",
+ "desc": "最常见的中型业务库：缓冲池给到内存一半，redo 1~2GB，连接数 500，慢查询 1 秒。",
+ "mem_gb": [
+  4,
+  16
+ ],
+ "for_series": [
+  "8.0",
+  "8.4",
+  "9.7",
+  "26.10"
+ ],
+ "cpu": "4-8 核",
+ "items": {
+  "innodb_buffer_pool_size": "4294967296",
+  "innodb_buffer_pool_instances": "4",
+  "max_connections": "500",
+  "thread_cache_size": "64",
+  "table_open_cache": "4096",
+  "table_definition_cache": "2000",
+  "tmp_table_size": "67108864",
+  "max_heap_table_size": "67108864",
+  "sort_buffer_size": "524288",
+  "join_buffer_size": "524288",
+  "innodb_io_capacity": "1000",
+  "innodb_io_capacity_max": "2000",
+  "innodb_flush_method": "O_DIRECT",
+  "innodb_flush_log_at_trx_commit": "1",
+  "slow_query_log": "1",
+  "long_query_time": "1",
+  "max_allowed_packet": "134217728",
+  "wait_timeout": "900",
+  "binlog_expire_logs_seconds": "604800",
+  "performance_schema": "1"
+ },
+ "series_items": {
+  "8.0": {
+   "innodb_log_file_size": "1073741824"
+  },
+  "8.4": {
+   "innodb_redo_log_capacity": "2147483648"
+  },
+  "9.7": {
+   "innodb_redo_log_capacity": "2147483648"
+  },
+  "26.10": {
+   "innodb_redo_log_capacity": "2147483648"
+  }
+ },
+ "drop": []
+}

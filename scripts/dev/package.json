@@ -1,0 +1,18 @@
+{
+  "name": "sql-manager-dev",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "sql_manager 开发/验证依赖：面板临时会话、插件 API 批量校验、无头浏览器验收",
+  "scripts": {
+    "api": "node api-check.mjs --plugin sql_manager",
+    "e2e": "node e2e-panel.mjs --tabs",
+    "mock": "node e2e-panel.mjs --mock --tabs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

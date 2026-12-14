@@ -1,0 +1,56 @@
+{
+ "id": "oltp-32g",
+ "title": "高并发 OLTP（32~64GB 内存）",
+ "desc": "在线交易型业务：大缓冲池 + 多实例降低争用，redo 8GB，双一持久化，连接数 2000。",
+ "mem_gb": [
+  32,
+  64
+ ],
+ "for_series": [
+  "8.0",
+  "8.4",
+  "9.7",
+  "26.10"
+ ],
+ "cpu": "16-32 核",
+ "items": {
+  "innodb_buffer_pool_size": "34359738368",
+  "innodb_buffer_pool_instances": "16",
+  "max_connections": "2000",
+  "thread_cache_size": "128",
+  "table_open_cache": "16384",
+  "table_definition_cache": "8000",
+  "tmp_table_size": "134217728",
+  "max_heap_table_size": "134217728",
+  "sort_buffer_size": "1048576",
+  "join_buffer_size": "1048576",
+  "innodb_io_capacity": "2000",
+  "innodb_io_capacity_max": "8000",
+  "innodb_flush_method": "O_DIRECT",
+  "innodb_flush_log_at_trx_commit": "1",
+  "sync_binlog": "1",
+  "innodb_lock_wait_timeout": "20",
+  "slow_query_log": "1",
+  "long_query_time": "0.5",
+  "max_allowed_packet": "268435456",
+  "wait_timeout": "600",
+  "binlog_expire_logs_seconds": "1209600",
+  "performance_schema": "1",
+  "log_queries_not_using_indexes": "0"
+ },
+ "series_items": {
+  "8.0": {
+   "innodb_log_file_size": "4294967296"
+  },
+  "8.4": {
+   "innodb_redo_log_capacity": "8589934592"
+  },
+  "9.7": {
+   "innodb_redo_log_capacity": "8589934592"
+  },
+  "26.10": {
+   "innodb_redo_log_capacity": "8589934592"
+  }
+ },
+ "drop": []
+}

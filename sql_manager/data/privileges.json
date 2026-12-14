@@ -1,0 +1,356 @@
+{
+ "_meta": {
+  "schema": 1,
+  "note": "MySQL 8.0/8.4/9.7 权限目录与常用组合。level 表示可授予的层级。",
+  "doc": "https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html"
+ },
+ "levels": [
+  "global",
+  "database",
+  "table"
+ ],
+ "privileges": [
+  {
+   "name": "SELECT",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "查询"
+  },
+  {
+   "name": "INSERT",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "插入"
+  },
+  {
+   "name": "UPDATE",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "更新"
+  },
+  {
+   "name": "DELETE",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "删除数据"
+  },
+  {
+   "name": "CREATE",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "建库建表"
+  },
+  {
+   "name": "DROP",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "删库删表"
+  },
+  {
+   "name": "ALTER",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "改表结构"
+  },
+  {
+   "name": "INDEX",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "建/删索引"
+  },
+  {
+   "name": "REFERENCES",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "外键引用"
+  },
+  {
+   "name": "CREATE VIEW",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "建视图"
+  },
+  {
+   "name": "SHOW VIEW",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "看视图定义"
+  },
+  {
+   "name": "TRIGGER",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "触发器"
+  },
+  {
+   "name": "CREATE ROUTINE",
+   "level": [
+    "global",
+    "database"
+   ],
+   "title": "建存储过程"
+  },
+  {
+   "name": "ALTER ROUTINE",
+   "level": [
+    "global",
+    "database"
+   ],
+   "title": "改存储过程"
+  },
+  {
+   "name": "EXECUTE",
+   "level": [
+    "global",
+    "database"
+   ],
+   "title": "执行存储过程"
+  },
+  {
+   "name": "EVENT",
+   "level": [
+    "global",
+    "database"
+   ],
+   "title": "事件"
+  },
+  {
+   "name": "CREATE TEMPORARY TABLES",
+   "level": [
+    "global",
+    "database"
+   ],
+   "title": "临时表"
+  },
+  {
+   "name": "LOCK TABLES",
+   "level": [
+    "global",
+    "database"
+   ],
+   "title": "锁表"
+  },
+  {
+   "name": "GRANT OPTION",
+   "level": [
+    "global",
+    "database",
+    "table"
+   ],
+   "title": "转授权"
+  },
+  {
+   "name": "PROCESS",
+   "level": [
+    "global"
+   ],
+   "title": "查看所有进程"
+  },
+  {
+   "name": "REPLICATION CLIENT",
+   "level": [
+    "global"
+   ],
+   "title": "复制状态查询"
+  },
+  {
+   "name": "REPLICATION SLAVE",
+   "level": [
+    "global"
+   ],
+   "title": "作为从库复制"
+  },
+  {
+   "name": "RELOAD",
+   "level": [
+    "global"
+   ],
+   "title": "flush 操作"
+  },
+  {
+   "name": "SHUTDOWN",
+   "level": [
+    "global"
+   ],
+   "title": "关闭实例"
+  },
+  {
+   "name": "FILE",
+   "level": [
+    "global"
+   ],
+   "title": "文件导入导出"
+  },
+  {
+   "name": "SUPER",
+   "level": [
+    "global"
+   ],
+   "title": "超级权限（8.0 起细分为动态权限）"
+  },
+  {
+   "name": "CREATE USER",
+   "level": [
+    "global"
+   ],
+   "title": "建用户"
+  },
+  {
+   "name": "CREATE TABLESPACE",
+   "level": [
+    "global"
+   ],
+   "title": "表空间"
+  },
+  {
+   "name": "BACKUP_ADMIN",
+   "level": [
+    "global"
+   ],
+   "title": "备份管理"
+  },
+  {
+   "name": "SYSTEM_VARIABLES_ADMIN",
+   "level": [
+    "global"
+   ],
+   "title": "改全局变量"
+  }
+ ],
+ "presets": [
+  {
+   "id": "readonly",
+   "title": "只读账号",
+   "desc": "报表/从库查询用，只能 SELECT 与看视图",
+   "privileges": [
+    "SELECT",
+    "SHOW VIEW"
+   ]
+  },
+  {
+   "id": "readwrite",
+   "title": "读写账号",
+   "desc": "应用主账号：增删改查，不含改表结构",
+   "privileges": [
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE"
+   ]
+  },
+  {
+   "id": "ddl",
+   "title": "读写 + 结构变更",
+   "desc": "需要建表/加索引的应用（如自动迁移）",
+   "privileges": [
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "CREATE",
+    "DROP",
+    "ALTER",
+    "INDEX",
+    "CREATE TEMPORARY TABLES",
+    "LOCK TABLES",
+    "CREATE VIEW",
+    "SHOW VIEW",
+    "CREATE ROUTINE",
+    "ALTER ROUTINE",
+    "EXECUTE",
+    "EVENT",
+    "TRIGGER",
+    "REFERENCES"
+   ]
+  },
+  {
+   "id": "backup",
+   "title": "备份账号",
+   "desc": "mysqldump 与复制状态读取所需的最小权限",
+   "privileges": [
+    "SELECT",
+    "SHOW VIEW",
+    "LOCK TABLES",
+    "EVENT",
+    "TRIGGER",
+    "PROCESS",
+    "REPLICATION CLIENT",
+    "RELOAD"
+   ]
+  }
+ ],
+ "hosts": [
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  "%",
+  "192.168.%",
+  "10.%"
+ ],
+ "auth_plugins": [
+  {
+   "id": "caching_sha2_password",
+   "title": "caching_sha2_password（默认，推荐）",
+   "series": [
+    "8.0",
+    "8.4",
+    "9.7",
+    "26.10"
+   ]
+  },
+  {
+   "id": "sha256_password",
+   "title": "sha256_password（需 TLS 或 RSA 交换）",
+   "series": [
+    "8.0",
+    "8.4",
+    "9.7",
+    "26.10"
+   ]
+  },
+  {
+   "id": "mysql_native_password",
+   "title": "mysql_native_password（旧客户端兼容，9.x 起不可用）",
+   "series": [
+    "8.0",
+    "8.4"
+   ]
+  }
+ ]
+}

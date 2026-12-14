@@ -13,6 +13,9 @@
   var FRESH = MOCK && /[?&]fresh=1/.test(location.search);
   // ?mock=1&fresh=1&official=fresh|refreshing|fail：模拟官方最新版本探测
   var OFFICIAL_MODE = MOCK ? ((/[?&]official=([a-z]+)/.exec(location.search) || [])[1] || 'fresh') : 'fresh';
+  // ?mock=1&slow=1：模拟耗时操作，便于查看遮罩；?mock=1&fail=save：模拟保存失败
+  var SLOW_MOCK = MOCK && /[?&]slow=1/.test(location.search);
+  var MOCK_FAIL = MOCK ? ((/[?&]fail=([a-z]+)/.exec(location.search) || [])[1] || '') : '';
   var AUTH_ERROR = /认证失败|CSRF|csrf|登录.{0,6}过期|请重新登录/;
 
   var TABS = [
@@ -32,6 +35,7 @@
     versions: [],
     seq: 0,
     loading: 0,
+    busy: false,
     data: {},
     dataVer: {},
     tabError: {},
@@ -2061,8 +2065,42 @@
         else reload.push(ch.key);
       });
       cnf.mtime = now();
+      if (MOCK_FAIL === 'save') {
+        var saveError = new Error('模拟应用失败：重启后 MySQL 未在 30 秒内就绪，请检查错误日志');
+        if (SLOW_MOCK) {
+          return new Promise(function (resolve, reject) { setTimeout(function () { reject(saveError); }, 1800); });
+        }
+        throw saveError;
+      }
+      var applyNow = String(p.apply == null ? '1' : p.apply) !== '0';
+      var appliedAction = 'none';
+      var ready = true;
+      var applyError = '';
+      var runtimeApplied = [];
+      var runtimeErrors = [];
+      var duration = 0;
+      if (applied.length && applyNow) {
+        if (restart.length) {
+          appliedAction = 'restart';
+          duration = SLOW_MOCK ? 4500 : 1200;
+        } else if (reload.length) {
+          appliedAction = 'reload';
+          runtimeApplied = reload.slice();
+          duration = SLOW_MOCK ? 2200 : 320;
+        }
+      }
       var snap = addSnapshot(mc, p.ver, p.note || '配置保存');
-      return { path: cnf.path, applied: applied, snapshot: snap, restart_required: restart, reload_required: reload };
+      var result = {
+        path: cnf.path, applied: applied, errors: [], snapshot: snap,
+        restart_required: restart, reload_required: reload,
+        applied_action: appliedAction, ready: ready, apply_error: applyError,
+        duration_ms: duration, runtime_applied: runtimeApplied,
+        runtime_errors: runtimeErrors, deduped: []
+      };
+      if (SLOW_MOCK && applied.length) {
+        return new Promise(function (resolve) { setTimeout(function () { resolve(result); }, 4500); });
+      }
+      return result;
     };
     H.runtime_vars = function (p) {
       var vars = getM().runtime.vars;
@@ -2196,6 +2234,77 @@
         : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
       return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" ' + paint + ' aria-hidden="true" style="flex:none;vertical-align:-2px">' +
         '<path d="' + path + '"/></svg>';
+    }
+
+    function busyOverlay(options) {
+      options = options || {};
+      var root = rootEl();
+      if (!root) {
+        return { elapsed: 0, setStage: function () {}, done: function () {}, fail: function () {} };
+      }
+      var old = document.getElementById('smBusy');
+      if (old) old.parentNode.removeChild(old);
+      var mask = document.createElement('div');
+      mask.id = 'smBusy';
+      mask.className = 'sm-busy-mask';
+      mask.setAttribute('role', 'alertdialog');
+      mask.setAttribute('aria-modal', 'true');
+      mask.setAttribute('aria-busy', 'true');
+      mask.innerHTML = '<div class="sm-busy-card">' +
+        '<div class="sm-busy-spinner" aria-hidden="true"></div>' +
+        '<div class="sm-busy-title">' + esc(options.title || '正在处理…') + '</div>' +
+        '<div class="sm-busy-stage">' + esc(options.stage || '') + '</div>' +
+        '<div class="sm-busy-elapsed">已用 0s</div>' +
+        '<div class="sm-busy-bar"><i></i></div>' +
+        '<div class="sm-busy-error" hidden></div>' +
+        '<div class="sm-busy-actions" hidden><button type="button" class="sm-btn sm primary" data-busy-close>关闭</button></div>' +
+        '</div>';
+      root.appendChild(mask);
+      state.busy = true;
+      var started = Date.now();
+      var closed = false;
+      var timer = setInterval(function () {
+        var secs = Math.max(0, Math.floor((Date.now() - started) / 1000));
+        controller.elapsed = secs;
+        var el = mask.querySelector('.sm-busy-elapsed');
+        if (el) el.textContent = '已用 ' + secs + 's';
+      }, 1000);
+      function close() {
+        if (closed) return;
+        closed = true;
+        if (timer) clearInterval(timer);
+        timer = 0;
+        state.busy = false;
+        if (mask.parentNode) mask.parentNode.removeChild(mask);
+      }
+      var controller = {
+        elapsed: 0,
+        close: close,
+        setStage: function (text) {
+          if (closed) return controller;
+          var el = mask.querySelector('.sm-busy-stage');
+          if (el) el.textContent = String(text || '');
+          return controller;
+        },
+        done: function () { close(); },
+        fail: function (message) {
+          if (closed) return;
+          if (timer) { clearInterval(timer); timer = 0; }
+          mask.classList.add('failed');
+          mask.setAttribute('aria-busy', 'false');
+          var error = mask.querySelector('.sm-busy-error');
+          if (error) {
+            error.hidden = false;
+            error.textContent = String(message || '操作失败');
+          }
+          var actions = mask.querySelector('.sm-busy-actions');
+          if (actions) actions.hidden = false;
+          var closeBtn = mask.querySelector('[data-busy-close]');
+          if (closeBtn) closeBtn.addEventListener('click', close);
+        }
+      };
+      mask.addEventListener('click', function (event) { event.stopPropagation(); });
+      return controller;
     }
 
     function toast(message, kind) {
@@ -2627,7 +2736,7 @@
     }
 
     return {
-      icon: icon, toast: toast, modal: modal, confirm: confirm,
+      icon: icon, toast: toast, modal: modal, confirm: confirm, busyOverlay: busyOverlay,
       pill: pill, badge: badge, kv: kv, empty: empty, errorBox: errorBox,
       progress: progress, jobStatus: jobStatus, jobPhase: jobPhase, skeleton: skeleton,
       select: select, setSelectOptions: setSelectOptions, checkbox: checkbox, hydrate: hydrate,
@@ -2888,6 +2997,11 @@
       clearInterval(state.jobWatch[key]);
     }
     delete state.jobWatch[key];
+    var elapsedKey = 'panel-elapsed:' + jobId;
+    if (state.jobWatch[elapsedKey]) {
+      clearInterval(state.jobWatch[elapsedKey]);
+      delete state.jobWatch[elapsedKey];
+    }
   }
 
   // 把任务进度渲染进指定容器并轮询；onDone 在任务结束时回调一次
@@ -2897,10 +3011,12 @@
     container.innerHTML =
       '<div class="sm-job-panel">' +
       '<div class="sm-job-head">' +
+      '<span data-jp-spin class="sm-job-spinner" aria-hidden="true"></span>' +
       '<span data-jp-status class="sm-tag warn">进行中</span>' +
       '<span data-jp-title class="sm-small">' + esc(label || '任务') + '</span>' +
       '<span class="sm-monospacer" style="flex:1"></span>' +
       '<span data-jp-phase class="sm-muted sm-small"></span>' +
+      '<span data-jp-elapsed class="sm-job-elapsed">已用 0s</span>' +
       '<button class="sm-btn xs danger" data-act="cancelJob" data-job="' + esc(jobId) + '">取消</button>' +
       '</div>' +
       '<div style="padding:10px 12px 4px" data-jp-progress>' + UI.progress(0) + '</div>' +
@@ -2908,10 +3024,18 @@
       '</div>';
     var statusEl = container.querySelector('[data-jp-status]');
     var phaseEl = container.querySelector('[data-jp-phase]');
+    var elapsedEl = container.querySelector('[data-jp-elapsed]');
+    var spinEl = container.querySelector('[data-jp-spin]');
     var progressEl = container.querySelector('[data-jp-progress]');
     var logEl = container.querySelector('[data-jp-log]');
     var cancelBtn = container.querySelector('[data-act="cancelJob"]');
     var finished = false;
+    var startedAt = Date.now();
+    var elapsedSecs = function () { return Math.max(0, Math.floor((Date.now() - startedAt) / 1000)); };
+    state.jobWatch['panel-elapsed:' + jobId] = setInterval(function () {
+      if (!elapsedEl || finished) return;
+      elapsedEl.textContent = '已用 ' + elapsedSecs() + 's';
+    }, 1000);
     var render = function (payload) {
       if (!payload) return;
       var jobState = payload.state || {};
@@ -2928,6 +3052,8 @@
         if (cancelBtn) cancelBtn.remove();
         if (!finished) {
           finished = true;
+          if (spinEl) spinEl.classList.add('done');
+          if (elapsedEl) elapsedEl.textContent = '耗时 ' + elapsedSecs() + 's';
           stopPanelWatch(jobId);
           if (status === 'done') UI.toast('任务完成：' + (label || jobId), 'ok');
           else if (status === 'failed') UI.toast('任务失败：' + (jobState.error || '未知原因'), 'err');
@@ -5148,20 +5274,28 @@
         foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary danger" id="smUninstallDo">停用并卸载</button>'
       });
       dialog.q('#smUninstallDo').addEventListener('click', function () {
+        if (state.busy) return;
         var confirm = (dialog.q('#smUninstallConfirm').value || '').trim();
         var dropData = dialog.q('#smUninstallDrop').checked;
         if (confirm !== ver) { UI.toast('请输入版本号 ' + ver + ' 确认卸载', 'warn'); return; }
-        api('uninstall_version', { ver: ver, confirm: '1', drop_data: dropData ? '1' : '0' }).then(function (result) {
-          dialog.close();
+        dialog.close();
+        var overlay = UI.busyOverlay({ title: '正在停止并卸载 MySQL…', stage: '正在停止 mysqld 并清理安装文件…' });
+        var stage2 = setTimeout(function () { overlay.setStage('正在清理安装目录与面板集成…'); }, 4000);
+        api('uninstall_version', { ver: ver, confirm: '1', drop_data: dropData ? '1' : '0' }, 60000).then(function (result) {
+          clearTimeout(stage2);
+          overlay.done();
           UI.toast('已卸载 MySQL ' + ver + '（清理 ' + ((result.removed || []).length) + ' 项）', 'ok');
           state.install.check = null;
           loadVersions().then(function () { reloadCurrent(); }).catch(function () { reloadCurrent(); });
-        }).catch(function (error) { UI.toast(error.message || '卸载失败', 'err'); });
+        }).catch(function (error) {
+          clearTimeout(stage2);
+          overlay.fail(error && error.message ? error.message : '卸载失败');
+        });
       });
     }).catch(function (error) { UI.toast(error.message || '卸载预检失败', 'err'); });
   }
 
-  function submitInstall() {
+  function submitInstall(button) {
     var inst = state.install;
     var check = inst.check;
     if (!check || !check.ok) { UI.toast('请先通过安装预检', 'warn'); return; }
@@ -5188,19 +5322,24 @@
       okText: '开始安装'
     }).then(function (ok) {
       if (!ok) return;
+      if (!busy(button, '提交中…')) return;
       api('install_start', {
         series: series, patch: check.patch || target.patch, method: 'binary',
         port: plan.port || target.port,
         datadir: plan.datadir || target.datadir,
         basedir: plan.basedir || target.basedir,
         root_password: password
-      }).then(function (result) {
+      }, 60000).then(function (result) {
+        idle(button);
         inst.jobId = result.job_id;
         inst.check = null;
         UI.toast('安装任务已提交', 'ok');
         refreshJobBadge();
         switchTab('install', { force: true });
-      }).catch(toastError);
+      }).catch(function (error) {
+        idle(button);
+        toastError(error);
+      });
     });
   }
 
@@ -5220,29 +5359,54 @@
     var dialog = UI.modal({
       title: '保存 my.cnf（' + changes.length + ' 项变更）',
       wide: true,
-      body: '<div class="sm-info-box">保存前会自动创建快照，可在「配置快照」中回滚。标记为「重启」的参数需要重启 MySQL 才生效。</div>' +
+      body: '<div class="sm-info-box">保存后自动生效：需要重启的参数会自动重启 MySQL（约 10–30 秒，期间业务短暂中断）；动态参数会 SET GLOBAL 生效。保存前仍会创建快照，可在「配置快照」中回滚。</div>' +
         '<div class="sm-table-wrap" style="margin-top:10px;max-height:320px"><table class="sm-table sm-diff-table"><thead><tr><th>Section</th><th>参数</th><th>旧值</th><th>新值</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<div class="sm-field" style="margin-top:12px"><label>变更说明（写入快照备注）</label><input class="sm-input" id="smCnfNote" placeholder="例如：按体检建议调整缓冲池与慢查询"></div>',
       foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary" id="smCnfSaveOk">确认保存</button>'
     });
     dialog.q('#smCnfSaveOk').addEventListener('click', function () {
+      if (state.busy) return;
       var note = (dialog.q('#smCnfNote').value || '').trim();
       var payload = changes.map(function (item) {
         return { section: item.section, key: item.key, value: item.value, remove: !!item.remove };
       });
-      api('cnf_save', { ver: state.current, changes: JSON.stringify(payload), note: note }).then(function (result) {
-        dialog.close();
+      dialog.close();
+      var overlay = UI.busyOverlay({
+        title: '正在保存并应用配置',
+        stage: '正在写入 my.cnf 并创建快照…'
+      });
+      var stage2 = setTimeout(function () { overlay.setStage('正在应用变更，必要时重启 MySQL…'); }, 900);
+      var stage3 = setTimeout(function () { overlay.setStage('正在重启 MySQL 并等待实例就绪（约 10–30 秒）…'); }, 2800);
+      var clearStages = function () { clearTimeout(stage2); clearTimeout(stage3); };
+      api('cnf_save', { ver: state.current, changes: JSON.stringify(payload), note: note, apply: '1' }, 60000).then(function (result) {
+        clearStages();
+        overlay.done();
         state.config.pending = {};
         var saveErrors = result.errors || [];
+        var applyError = result.apply_error || '';
+        var runtimeErrors = result.runtime_errors || [];
+        var action = result.applied_action || 'none';
         if (saveErrors.length) UI.toast('部分变更未保存：' + saveErrors.slice(0, 3).join('；'), 'warn');
-        UI.toast('my.cnf 已保存，快照 ' + ((result.snapshot || {}).id || ''), 'ok');
-        var restart = result.restart_required || [];
-        var reload = result.reload_required || [];
-        if (restart.length) UI.toast('需要重启才能生效：' + restart.join(', '), 'warn');
-        else if (reload.length) UI.toast('需要重载才能生效：' + reload.join(', '), 'warn');
-        switchTab('config', { force: true });
-        reloadVersionsAndTab();
-      }).catch(toastError);
+        if (applyError || runtimeErrors.length) {
+          var detail = [];
+          if (applyError) detail.push(applyError);
+          if (runtimeErrors.length) detail.push(runtimeErrors.slice(0, 3).join('；'));
+          UI.toast('配置已保存，但应用未完全成功：' + detail.join('；'), 'err');
+        } else if (action === 'restart') {
+          var secs = Math.max(1, Math.round((Number(result.duration_ms) || 0) / 1000));
+          UI.toast('配置已保存并生效：已重启 MySQL（耗时 ' + secs + ' 秒）', 'ok');
+        } else if (action === 'reload') {
+          var appliedCount = (result.runtime_applied || []).length;
+          UI.toast('配置已保存并生效：已在运行时生效（' + appliedCount + ' 项）', 'ok');
+        } else {
+          UI.toast('配置已保存并生效', 'ok');
+        }
+        if ((result.deduped || []).length) UI.toast('已自动清理 ' + result.deduped.length + ' 处重复键', 'info');
+        loadVersions().catch(function () {}).then(function () { switchTab('config', { force: true }); });
+      }).catch(function (error) {
+        clearStages();
+        overlay.fail(error && error.message ? error.message : String(error));
+      });
     });
   }
 
@@ -5450,6 +5614,7 @@
   }
 
   function doServiceAction(action) {
+    if (state.busy) return;
     var labels = { start: '启动', stop: '停止', restart: '重启', reload: '重载' };
     var danger = action === 'stop' || action === 'restart';
     var notes = {
@@ -5466,11 +5631,26 @@
       okText: '确认' + labels[action]
     }).then(function (ok) {
       if (!ok) return;
-      api('service_action', { ver: state.current, do: action }).then(function (result) {
+      if (state.busy) return;
+      var overlayTitle = action === 'restart' ? '正在重启 MySQL ' + state.current
+        : (action === 'stop' ? '正在停止 MySQL…' : (action === 'start' ? '正在启动 MySQL' : '正在重载配置并刷新权限…'));
+      var overlayStage = action === 'restart' ? '正在停止并启动 mysqld…'
+        : (action === 'stop' ? '正在停止 mysqld 并释放连接…' : (action === 'start' ? '正在启动 mysqld…' : '正在重新读取配置并刷新权限表…'));
+      var overlay = UI.busyOverlay({ title: overlayTitle, stage: overlayStage });
+      var waitTimer = 0;
+      if (action === 'restart' || action === 'start') {
+        waitTimer = setTimeout(function () { overlay.setStage('正在等待实例就绪…'); }, 4000);
+      }
+      api('service_action', { ver: state.current, do: action }, 45000).then(function (result) {
+        if (waitTimer) clearTimeout(waitTimer);
+        overlay.done();
         UI.toast('MySQL ' + (labels[action] || action) + '完成', 'ok');
         void result;
         loadVersions().catch(function () {}).then(function () { reloadCurrent(); });
-      }).catch(toastError);
+      }).catch(function (error) {
+        if (waitTimer) clearTimeout(waitTimer);
+        overlay.fail(error && error.message ? error.message : String(error));
+      });
     });
   }
 
@@ -5569,7 +5749,7 @@
       renderTab();
     },
     installCheck: function () { runInstallCheck(); },
-    installSubmit: function () { submitInstall(); },
+    installSubmit: function (el) { submitInstall(el); },
     panelRepair: function (el) {
       UI.confirm({
         title: '一键修复面板集成',

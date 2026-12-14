@@ -92,7 +92,7 @@
 | 方法 | 参数 | data |
 |---|---|---|
 | `service_status` | `ver` | `v`,`running`,`pid`,`port`,`socket`,`socket_ready`,`uptime`,`full_version`,`connections`,`threads_running`,`unit{name,enabled}`,`datadir`,`log_error` |
-| `service_action` | `ver,action:'start'\|'stop'\|'restart'\|'reload'` | `v`,`running`,`output` |
+| `service_action` | `ver,do:'start'\|'stop'\|'restart'\|'reload'`（兼容 `act`/`action`；**不要用 `action`**，面板用它做路由校验） | `v`,`running`,`ready`,`output`,`service{...}` |
 | `processlist` | `ver` | `processes:[{id,user,host,db,command,time,state,info}], count` |
 | `kill_process` | `ver,id` | `id`,`killed` |
 
@@ -101,13 +101,13 @@
 | 方法 | 参数 | data |
 |---|---|---|
 | `cnf_get` | `ver` | `path`,`exists`,`sections:{'[mysqld]':[{key,value,line,comment}]}`,`order:[]`,`includes:[]`,`effective:{key:value}`,`mtime`,`size` |
-| `cnf_save` | `ver,changes:[{section,key,value,remove}]`, `note` | `path`,`applied`,`snapshot{id,file}` ,`restart_required:[keys]`,`reload_required:[keys]` |
+| `cnf_save` | `ver,changes:[{section,key,value,remove}]`, `note`, `apply`（默认 `1`：保存后自动生效；`0` 只写文件） | `path`,`applied`,`errors`,`snapshot{id,file}`,`applied_action:'restart'\|'reload'\|'none'`,`ready`,`apply_error`,`duration_ms`,`runtime_applied:[vars]`,`runtime_errors:[msg]`,`restart_required`,`reload_required`,`deduped:[{section,key,value,kept_value}]` |
 | `cnf_kb` | `q`(可选) | `vars:{name:{section,type:'size'\|'num'\|'enum'\|'bool'\|'str',default,range,recommend,doc,title,brief,tier:'basic'\|'adv'}}` |
 | `cnf_profiles` | - | `profiles:[{id,title,desc,for_series:[],cpu,mem_gb,items:{key:value}}]` |
-| `cnf_apply_profile` | `ver,profile` | `applied`,`snapshot` |
+| `cnf_apply_profile` | `ver,profile` | 同 `cnf_save` 的返回（预设套用会自动生效/重启） |
 | `cnf_diagnose` | `ver` | `score:0-100`,`checks:[{id,title,level:'ok'\|'warn'\|'risk',detail,fix{key,value,reason}}]` |
 | `cnf_snapshots` | `ver` | `snapshots:[{id,file,created_at,note,size}]` |
-| `cnf_restore` | `ver,id` | `restored`,`snapshot` |
+| `cnf_restore` | `ver,id` | `restored`,`snapshot`,`applied_action`,`ready`,`apply_error`,`duration_ms`,`runtime_applied`,`runtime_errors`,`deduped`（回滚后自动生效，行为同 `cnf_save`） |
 | `runtime_vars` | `ver,q,limit` | `vars:{name:value}`, `count` |
 | `runtime_set` | `ver,key,value` | `key`,`old`,`value` |
 

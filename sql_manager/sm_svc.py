@@ -198,6 +198,43 @@ class CnfFile(object):
                     return entry['value']
         return None
 
+    def dedupe(self):
+        '''清理同段内的重复键：保留最后一行（MySQL 取最后一行，即当前生效值），删掉前面的。
+
+        返回被删除的重复项列表 [{section, key, value, kept_value}]。
+        '''
+        canon = lambda k: str(k or '').strip().lower().replace('_', '-')
+        return self._dedupe_keep_last(canon)
+
+    def _dedupe_keep_last(self, canon):
+        positions = {}
+        current = ''
+        for idx, raw in enumerate(self.lines):
+            m = self.SECTION_RE.match(raw)
+            if m:
+                current = '[' + m.group(1) + ']'
+                continue
+            km = self.KV_RE.match(raw)
+            if not km or raw.lstrip().startswith('#'):
+                continue
+            positions.setdefault((current, canon(km.group(2))), []).append(idx)
+        removed = []
+        drop = []
+        for cid, idxs in positions.items():
+            if len(idxs) < 2:
+                continue
+            last = idxs[-1]
+            km_last = self.KV_RE.match(self.lines[last])
+            kept_value = km_last.group(4).strip()
+            for idx in idxs[:-1]:
+                km = self.KV_RE.match(self.lines[idx])
+                removed.append({'section': cid[0], 'key': km.group(2),
+                                'value': km.group(4).strip(), 'kept_value': kept_value})
+                drop.append(idx)
+        for idx in sorted(drop, reverse=True):
+            del self.lines[idx]
+        return removed
+
     def _section_range(self, section):
         '''返回 (start_idx, end_idx)：段落头到下一个段落头之前。'''
         start = None
@@ -219,8 +256,11 @@ class CnfFile(object):
 
         参数名按 MySQL 规则做等价匹配（bind_address 与 bind-address 视为同一个），
         命中已有行时沿用原行拼写，避免同一参数出现两种写法。
+        同一键若已有多行（历史重复），改值会更新全部并只保留一行；删除会删掉全部行，
+        否则后面的旧值会继续生效（MySQL 取最后一行），保存就「看似成功却不生效」。
         '''
         canon = lambda k: str(k or '').strip().lower().replace('_', '-')
+        hits = []
         for idx, raw in enumerate(self.lines):
             km = self.KV_RE.match(raw)
             if not km or canon(km.group(2)) != canon(key):
@@ -231,13 +271,19 @@ class CnfFile(object):
                 if sm:
                     in_section = ('[' + sm.group(1) + ']') == section
                     break
-            if not in_section:
-                continue
+            if in_section:
+                hits.append(idx)
+        if hits:
             if remove:
-                del self.lines[idx]
+                for idx in reversed(hits):
+                    del self.lines[idx]
                 return 'removed'
+            first = hits[0]
+            km = self.KV_RE.match(self.lines[first])
             indent = km.group(1) or ''
-            self.lines[idx] = '%s%s = %s' % (indent, km.group(2), value)
+            self.lines[first] = '%s%s = %s' % (indent, km.group(2), value)
+            for idx in reversed(hits[1:]):
+                del self.lines[idx]
             return 'updated'
         if remove:
             return 'absent'
@@ -399,6 +445,105 @@ class ConfigMixin(object):
         core.write_json(os.path.join(folder, snap_id + '.json'), meta)
         return meta
 
+    # 需要重启才生效的静态参数（其余先尝试 SET GLOBAL 动态生效，设不进去再重启）
+    STATIC_KEYS = ('innodb_buffer_pool_size', 'innodb_redo_log_capacity', 'log_bin',
+                   'port', 'datadir', 'socket', 'innodb_flush_method',
+                   'innodb_log_file_size', 'lower_case_table_names', 'basedir')
+
+    def _apply_cnf_effect(self, ver, changes):
+        """把已写入 my.cnf 的改动自动应用到运行中的实例。
+
+        - 动态参数：SET GLOBAL（数值裸写、字符串加引号，带 K/M/G 的容量换算成字节）再 FLUSH；
+        - 静态参数、删除项、以及运行时设不进去的参数：自动重启一次，等待就绪（最长 30 秒）。
+        返回 {applied_action, ready, apply_error, runtime_applied, runtime_errors,
+              duration_ms, restart_required, reload_required}
+        """
+        applied_action, ready, apply_error = 'none', True, ''
+        runtime_applied, runtime_errors = [], []
+        restart_required, reload_required = [], []
+        t0 = time.time()
+        for ch in changes or []:
+            if not isinstance(ch, dict):
+                continue
+            key = str(ch.get('key') or '').strip()
+            if not key:
+                continue
+            if ch.get('remove') or key in self.STATIC_KEYS:
+                restart_required.append(key)
+            else:
+                reload_required.append(key)
+
+        def _sql_literal(val):
+            txt = str(val or '').strip()
+            if re.match(r'^-?\d+(\.\d+)?$', txt):
+                return txt
+            return "'" + txt.replace('\\', '\\\\').replace("'", "''") + "'"
+
+        def _apply_live(var, val):
+            core.db_exec(ver, 'SET GLOBAL %s = %s' % (var, _sql_literal(val)), timeout=8)
+
+        failed_live = []
+        if reload_required:
+            for ch in changes or []:
+                if not isinstance(ch, dict) or ch.get('remove'):
+                    continue
+                key = str(ch.get('key') or '').strip()
+                if key not in reload_required:
+                    continue
+                var = key.replace('-', '_')
+                val = str(ch.get('value') or '')
+                first_err = None
+                try:
+                    _apply_live(var, val)
+                    runtime_applied.append(var)
+                    continue
+                except Exception as e:
+                    first_err = e
+                # 容量后缀（256M / 2G）换算成字节再试一次
+                msize = re.match(r'^(\d+)([KMG])$', val.strip().upper())
+                if msize:
+                    mult = {'K': 1024, 'M': 1024 ** 2, 'G': 1024 ** 3}[msize.group(2)]
+                    try:
+                        _apply_live(var, str(int(msize.group(1)) * mult))
+                        runtime_applied.append(var)
+                        continue
+                    except Exception as e:
+                        first_err = e
+                runtime_errors.append('%s：%s' % (key, str(first_err)[:100]))
+                failed_live.append(key)
+            if runtime_applied:
+                try:
+                    core.db_exec(ver, 'FLUSH PRIVILEGES', timeout=8)
+                    core.db_exec(ver, 'FLUSH TABLES', timeout=8)
+                except Exception as e:
+                    runtime_errors.append('FLUSH 失败：%s' % str(e)[:80])
+        need_restart = list(dict.fromkeys(list(restart_required) + failed_live))
+        if need_restart:
+            rec = self._rec(ver)
+            code, out = core.service_restart(rec)
+            deadline = time.time() + 30
+            state = core.service_state(rec)
+            while time.time() < deadline:
+                if state['running'] and core.db_ping(ver):
+                    ready = True
+                    break
+                time.sleep(0.7)
+                state = core.service_state(rec)
+            applied_action = 'restart'
+            if not state['running']:
+                apply_error = '重启失败：%s' % (self._start_error(ver) or (out or '').strip()[-200:] or '请查看错误日志')
+            elif not ready:
+                apply_error = 'MySQL 已启动但尚未就绪，请稍后刷新状态'
+        elif runtime_applied or reload_required:
+            applied_action = 'reload'
+            if runtime_errors and not runtime_applied:
+                apply_error = '运行时应用失败：' + '；'.join(runtime_errors[:3])
+        return {'applied_action': applied_action, 'ready': ready, 'apply_error': apply_error,
+                'runtime_applied': runtime_applied, 'runtime_errors': runtime_errors,
+                'duration_ms': int((time.time() - t0) * 1000),
+                'restart_required': sorted(set(restart_required)),
+                'reload_required': sorted(set(reload_required))}
+
     def cnf_save(self, args):
         bad = self._require_admin()
         if bad:
@@ -417,6 +562,7 @@ class ConfigMixin(object):
         kb = self._kb_all()
         path, cnf, old_text = self._cnf_load(ver)
         restart_required, reload_required, applied, errors = [], [], [], []
+        applied_changes = []
         for change in changes:
             if not isinstance(change, dict):
                 errors.append('改动项格式错误')
@@ -437,7 +583,7 @@ class ConfigMixin(object):
                 result = cnf.set(section, key, '', remove=True)
                 if result != 'absent':
                     applied.append({'key': key, 'action': 'removed'})
-                    restart_required.append(key)
+                    applied_changes.append({'key': key, 'remove': True})
                 continue
             ok, value = self._validate_value(key, change.get('value'), spec)
             if not ok:
@@ -445,12 +591,10 @@ class ConfigMixin(object):
                 continue
             result = cnf.set(section, key, value)
             applied.append({'key': key, 'value': value, 'action': result})
-            static_keys = ('innodb_buffer_pool_size', 'innodb_redo_log_capacity', 'log_bin',
-                           'port', 'datadir', 'socket', 'innodb_flush_method',
-                           'innodb_log_file_size', 'lower_case_table_names', 'basedir')
-            (restart_required if key in static_keys else reload_required).append(key)
+            applied_changes.append({'key': key, 'value': value})
         if errors and not applied:
             return self._err('；'.join(errors[:6]))
+        deduped = []
         if applied:
             snap = self._snapshot(ver, 'pre-save')
             new_text = cnf.render()
@@ -460,16 +604,47 @@ class ConfigMixin(object):
             self._own_for_mysql(tmp)
             os.replace(tmp, path)
             self._own_for_mysql(path)
+            # 清理历史重复键，避免「改了第一行、后面的旧值仍生效」
+            deduped = cnf.dedupe()
+            if deduped:
+                new_text = cnf.render()
+                with open(tmp, 'w', encoding='utf-8') as f:
+                    f.write(new_text)
+                self._own_for_mysql(tmp)
+                os.replace(tmp, path)
+                self._own_for_mysql(path)
             core.audit('cnf_save', {'ver': ver, 'applied': applied,
-                                    'snapshot': (snap or {}).get('id')})
+                                    'snapshot': (snap or {}).get('id'),
+                                    'deduped': len(deduped)})
         else:
             snap = None
+        # ---- 自动应用：动态参数 SET GLOBAL；静态/删除/设不进去的参数自动重启 ----
+        apply_now = str(self._arg(args, 'apply', '1') or '1').strip().lower() not in ('0', 'false', 'no')
+        effect = {'applied_action': 'none', 'ready': True, 'apply_error': '',
+                  'runtime_applied': [], 'runtime_errors': [], 'duration_ms': 0,
+                  'restart_required': [], 'reload_required': []}
+        if applied and apply_now:
+            effect = self._apply_cnf_effect(ver, applied_changes)
+            core.audit('cnf_apply', {'ver': ver, 'action': effect['applied_action'],
+                                     'ready': effect['ready'],
+                                     'runtime_applied': len(effect['runtime_applied']),
+                                     'errors': effect['runtime_errors'][:3]})
+        msg = '已保存 %d 项改动' % len(applied)
+        if applied and apply_now and effect['applied_action'] == 'restart' and not effect['apply_error']:
+            msg += '，已重启 MySQL 并生效'
+        elif applied and apply_now and effect['applied_action'] == 'reload' and not effect['apply_error']:
+            msg += '，已在运行时生效' + ('（%d 项）' % len(effect['runtime_applied']) if effect['runtime_applied'] else '')
         return self._ok({'path': path, 'applied': applied, 'errors': errors,
                          'snapshot': snap,
-                         'restart_required': sorted(set(restart_required)),
-                         'reload_required': sorted(set(reload_required)),
-                         'restart_hint': '这些参数需要重启服务生效' if restart_required else ''},
-                        '已保存 %d 项改动' % len(applied))
+                         'restart_required': effect['restart_required'],
+                         'reload_required': effect['reload_required'],
+                         'restart_hint': '这些参数需要重启服务生效' if effect['restart_required'] else '',
+                         'applied_action': effect['applied_action'], 'ready': effect['ready'],
+                         'apply_error': effect['apply_error'], 'duration_ms': effect['duration_ms'],
+                         'runtime_applied': effect['runtime_applied'],
+                         'runtime_errors': effect['runtime_errors'],
+                         'deduped': deduped},
+                        msg)
 
     # ---- 预设档 ----
     def cnf_profiles(self, args=None):
@@ -693,12 +868,61 @@ class ConfigMixin(object):
         if not meta or not os.path.isfile(meta.get('file') or ''):
             return self._err('快照不存在')
         path = self._cnf_path(ver)
+        old_text = ''
+        if os.path.isfile(path):
+            with open(path, encoding='utf-8', errors='replace') as f:
+                old_text = f.read()
+        new_text = ''
+        with open(meta['file'], encoding='utf-8', errors='replace') as f:
+            new_text = f.read()
+        # 回滚后同样自动生效：对比前后差异，动态参数运行时生效，其余（含静态/删除）自动重启
+        def _map(text):
+            out = {}
+            for block in CnfFile(text).blocks():
+                for entry in block['entries']:
+                    if entry.get('comment'):
+                        continue
+                    out[(block['section'] or '[mysqld]', entry['key'])] = entry['value']
+            return out
+        old_map, new_map = _map(old_text), _map(new_text)
+        changes = []
+        seen = set()
+        for k in list(old_map.keys()) + list(new_map.keys()):
+            if k in seen:
+                continue
+            seen.add(k)
+            if k not in new_map:
+                changes.append({'key': k[1], 'remove': True})
+            elif k not in old_map or old_map[k] != new_map[k]:
+                changes.append({'key': k[1], 'value': new_map[k]})
         current = self._snapshot(ver, 'pre-restore')
         shutil.copy2(meta['file'], path)
+        # 旧快照可能带历史重复键：回滚后同样清理（保留最后一行=生效值）
+        deduped_r = CnfFile(new_text).dedupe()
+        if deduped_r:
+            restored = CnfFile(new_text)
+            restored.dedupe()
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(restored.render())
         self._own_for_mysql(path)
-        core.audit('cnf_restore', {'ver': ver, 'id': snap_id})
-        return self._ok({'restored': snap_id, 'snapshot': current},
-                        '已回滚到 %s，重启服务后生效' % snap_id)
+        core.audit('cnf_restore', {'ver': ver, 'id': snap_id, 'changes': len(changes),
+                                   'deduped': len(deduped_r)})
+        effect = self._apply_cnf_effect(ver, changes) if changes else {
+            'applied_action': 'none', 'ready': True, 'apply_error': '',
+            'runtime_applied': [], 'runtime_errors': [], 'duration_ms': 0,
+            'restart_required': [], 'reload_required': []}
+        msg = '已回滚到 %s' % snap_id
+        if effect['applied_action'] == 'restart' and not effect['apply_error']:
+            msg += '，已重启 MySQL 并生效'
+        elif effect['applied_action'] == 'reload' and not effect['apply_error']:
+            msg += '，已在运行时生效'
+        return self._ok({'restored': snap_id, 'snapshot': current,
+                         'applied_action': effect['applied_action'], 'ready': effect['ready'],
+                         'apply_error': effect['apply_error'], 'duration_ms': effect['duration_ms'],
+                         'runtime_applied': effect['runtime_applied'],
+                         'runtime_errors': effect['runtime_errors'],
+                         'deduped': deduped_r},
+                        msg)
 
     def runtime_vars(self, args):
         ver, bad = self._need_ver(args)

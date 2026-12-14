@@ -104,6 +104,19 @@
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
 
+### 1.9.12 配置自动应用与进度遮罩（1.2.2）
+
+| 项 | 结果 |
+|---|---|
+| 需重启参数保存 | `innodb_redo_log_capacity` 2G→3G：`applied_action=restart`、约 7.1s、PID 544639→546109、运行时值 3221225472 一致 |
+| 动态参数保存 | `long_query_time` 1→3：`applied_action=reload`、`runtime_applied=['long_query_time']`、未重启（uptime 未重置） |
+| 快照回滚 | `cnf_restore` 自动生效（restart，4.4s），并清理旧快照带入的 4 个重复键 |
+| 预设套用 | `minimal-1g` 16 项改动 → 自动重启 3.6s 生效 |
+| 重复键修复 | `CnfFile.set` 改值同时删除同键后续行；`dedupe()` 保留最后一行（生效值） |
+| 遮罩 | 阶段文字、`已用 Ns`、进度条、失败原因+关闭；Esc 不关闭、重复点击忽略 |
+| 真实面板 | 保存重启阶段遮罩与成功 toast 验证；服务重启/重载/停止/启动沿用同一遮罩 |
+| 无头 / 几何 | 7/7 页签、pageerror 0、console 0；五视口 PASS |
+
 ### 1.9.11 热修复版本认证失败修复（1.2.1）
 
 **现象**：安装 9.7.4.1 后服务页 `(1045, Access denied ... using password: NO)`，面板集成未接管（84 分）。
@@ -398,23 +411,3 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --
 2) POST /plugin?action=input_zip   (tmp_path=..., plugin_name=sql_manager)
    -> cp 到 /www/server/panel/plugin/sql_manager
    -> chmod -R 600、set_pyenv、执行 bash install.sh install
-   -> 复制 icon.png/icon.svg 到 BTPanel/static/img/soft_ico/ico-sql_manager.*
-```
-
-实测输出（占位前端阶段已跑通，正式包同流程）：
-
-```text
-==> 1/2 上传 sql_manager-import-test2.zip
-    tmp_path=/www/server/panel/temp/sql_manager name=sql_manager
-==> 2/2 安装（复制到 plugin/ 并执行 install.sh）
-== 初始化 sql_manager ==
-图标已同步：ico-sql_manager.png / ico-sql_manager.svg（两处静态目录）
-==> 图标 ico-sql_manager.png 5528 字节 / .svg 1528 字节
-```
-
-导入后 `POST /plugin?action=getConfigHtml&name=sql_manager` 返回 HTTP 200 且内容为插件 `index.html`。
-软件商店列表（`getPluginList`）第 3 页出现：
-
-```json
-{"name":"sql_manager","title":"数据库管理器","versions":[{"version":"1.0.0","status":true}],"id":0,"pid":1035}
-```

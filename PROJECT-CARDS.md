@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R1,F1,Q1,T14 -->
+<!-- deep-ptc:project-cards v1 next=R1,F1,Q1,T16 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=13 updated=2026-12-14T11:18:54.011Z -->
+<!-- card id=tasks kind=tasks rev=15 updated=2026-12-14T11:47:19.262Z -->
 
 - **T1** [done] 在 /root/DSH/BT/SQL Manager 建立完整项目：插件目录 sql_manager（插件名=目录名）， — SQL Manager（数据库管理器）1.0.0 完成：插件 9 类管理能力、真实两版本 MySQL 运行、面板 API 32/32、真实面板无头 9/9、GitHub 仓库与 Release 均已发布。 (12/14)
 - **T2** [done] 修复前端在真实面板上的 4 处请求参数/数值缺陷：uninstall_version 与 backup_delete 的 — SQL Manager 1.1.0 完成：单实例接管 /www/server/mysql，面板原生「数据库」页可直接列出/新建/删除该实例的库；UI 重构为自绘控件 + 圆角 + 面板视觉；9/9 无头验收通过；v1.1.0 已发布。 (12/14)
@@ -20,3 +20,5 @@
 - **T11** [done] 安装页恢复版本线选择：8.0 / 8.4 / 9.7 / 26.x 都能选（各自可选补丁），不再写死「唯一可选版本线 8 — 版本选择已放开为 8.0/8.4/9.7/26.10 四条线（可再选补丁），单实例约束保留；1.1.9 已发布并三处一致。 (12/14)
 - **T12** [done] 用仓库里最终落盘的前端构建（hash 430f19e0db01）重新打包发布，使仓库、发布包、面板三者一致 — 1.1.10 已发布：仓库/发布包/面板三处 build hash 一致（5efa6d7ff191），版本选择复验通过，并在发布脚本中加入冻结校验防止再次错位。 (12/14)
 - **T13** [done] 核对 MySQL 9.7 线当前最新版本：官方页面显示的是 9.7.4 还是 9.7.4.1，插件内置的 9.7.4 是 — 9.7 官方最新确认为 9.7.4.1（8.4→8.4.13.1、26.10→26.10.0.1），插件已支持 4 段热修版本并在打开安装页时自动获取官方最新；1.2.0 已发布。 (12/14)
+- **T14** [done] 修复面板集成状态异常（未接管/凭据待修复），使面板原生「数据库」功能恢复可用 — 热修复版本(9.7.4.1)识别错位导致空密码连接的问题已修复：改 version.pl 写完整补丁号 + installed_version 用注册表校正 + version_record 同系列兜底；现有实例原地修复，面板接管 100 分，1.2.1 已发布。 (12/14)
+- **T15** [done] 按你的要求完整走一遍：卸载当前 MySQL 9.7.4.1 实例 → 卸载插件 → 重新安装插件 → 从安装页安装 My — 完整重装回归通过：卸载实例与插件后重装 1.2.1，全新安装 9.7.4.1 成功，七页正常、面板接管 100 分、无头 7/7，未发现新缺陷。 (12/14)

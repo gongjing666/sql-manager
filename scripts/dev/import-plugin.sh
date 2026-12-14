@@ -1,9 +1,14 @@
 #!/bin/bash
-# 通过面板 API 导入插件包（真实安装路径，等价于「软件商店 → 导入插件」）。
+# 通过面板 API 导入并安装插件（等价于「软件商店 → 第三方插件 → 导入插件」）。
 #
-#   ./scripts/dev/import-plugin.sh                 # 打包 dist 并导入
-#   ./scripts/dev/import-plugin.sh --zip <file>    # 导入指定 zip
-#   ./scripts/dev/import-plugin.sh --no-build      # 直接导入最新 dist zip
+# 面板的真实流程是两步：
+#   1) POST /plugin?action=update_zip  上传 zip，面板解压到 temp/ 并返回 tmp_path
+#   2) POST /plugin?action=input_zip   复制到 plugin/<name>，执行 install.sh，复制图标
+# 本脚本按这两步真实调用，可用于发布前的端到端安装验证。
+#
+#   ./scripts/dev/import-plugin.sh              # 打包后导入并安装
+#   ./scripts/dev/import-plugin.sh --no-build    # 直接用已有 dist zip
+#   ./scripts/dev/import-plugin.sh --zip <file>
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ZIP=""
@@ -16,9 +21,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ -z "$ZIP" ]; then
-  if [ "$BUILD" = "1" ]; then
-    "$ROOT/scripts/package-release.sh" >/dev/null
-  fi
+  [ "$BUILD" = "1" ] && "$ROOT/scripts/package-release.sh" >/dev/null
   ZIP="$(ls -t "$ROOT"/dist/sql_manager-*.zip 2>/dev/null | head -1)"
 fi
 [ -n "$ZIP" ] && [ -f "$ZIP" ] || { echo "找不到插件包，先运行 ./scripts/package-release.sh" >&2; exit 2; }
@@ -28,11 +31,24 @@ COOKIE_FILE=/tmp/bt-panel-cookie.json
 BASE="$(python3 -c "import json;print(json.load(open('$COOKIE_FILE')).get('base') or 'http://127.0.0.1:2233')")"
 COOKIE="$(python3 -c "import json;d=json.load(open('$COOKIE_FILE'));print(d['name']+'='+d['value'])")"
 
-echo "==> 导入 $ZIP 到 $BASE"
+echo "==> 1/2 上传 $(basename "$ZIP")"
 RESP="$(curl -sS -m 300 -b "$COOKIE" -F "plugin_zip=@$ZIP" "$BASE/plugin?action=update_zip")"
-echo "$RESP" | head -c 800; echo
-echo "$RESP" | grep -q '"status": *true' || { echo "导入失败（面板返回非 status=true）" >&2; exit 1; }
+echo "$RESP" | head -c 300; echo
+TMP_PATH="$(echo "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin).get('tmp_path') or '')" 2>/dev/null || true)"
+PLUGIN_NAME="$(echo "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin).get('name') or '')" 2>/dev/null || true)"
+[ -n "$TMP_PATH" ] || { echo "上传失败：响应里没有 tmp_path" >&2; exit 1; }
+[ -n "$PLUGIN_NAME" ] || { echo "上传失败：响应里没有 name" >&2; exit 1; }
+echo "    tmp_path=$TMP_PATH name=$PLUGIN_NAME"
 
-# 面板 update_zip 之后需要触发 input_zip 执行安装脚本（部分版本会自动调用）
-echo "==> 已导入；插件目录：/www/server/panel/plugin/sql_manager"
-ls /www/server/panel/plugin/sql_manager | head -8
+echo "==> 2/2 安装（复制到 plugin/ 并执行 install.sh）"
+RESP2="$(curl -sS -m 300 -b "$COOKIE" --data-urlencode "tmp_path=$TMP_PATH" \
+  --data-urlencode "plugin_name=$PLUGIN_NAME" "$BASE/plugin?action=input_zip")"
+echo "$RESP2" | head -c 300; echo
+echo "$RESP2" | grep -q '"status": *true' || { echo "安装失败" >&2; exit 1; }
+
+echo "==> 安装脚本输出（/tmp/panelShell.pl 末尾）"
+tail -8 /tmp/panelShell.pl 2>/dev/null || true
+echo "==> 插件目录 /www/server/panel/plugin/$PLUGIN_NAME"
+ls /www/server/panel/plugin/$PLUGIN_NAME | head -10
+echo "==> 图标"
+ls -la /www/server/panel/BTPanel/static/img/soft_ico/ico-$PLUGIN_NAME.* 2>/dev/null || echo "（无图标）"

@@ -349,6 +349,8 @@ Fetched 17.1 MB in 8s (2,074 kB/s)
 
 ## 10. 参考来源
 
+以下为正文引用标签的 Markdown 链接定义（reference links），正文中的 `[标签]` 会渲染为可点击链接。
+
 [PREREQ-8.0]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/source-installation-prerequisites.html "Source Installation Prerequisites（8.0）"
 [PREREQ-8.4]: https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/source-installation-prerequisites.html "Source Installation Prerequisites（8.4）"
 [PREREQ-9.7]: https://docs.oracle.com/cd/E17952_01/mysql-9.7-en/source-installation-prerequisites.html "Source Installation Prerequisites（9.7）"

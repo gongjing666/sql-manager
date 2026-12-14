@@ -2,7 +2,7 @@
   "schema": 2,
   "updated_at": "2026-12-14",
   "source": "endoflife.date/api/mysql.json + dev.mysql.com/doc/relnotes + cdn.mysql.com 官方 .md5/HEAD 实测",
-  "cadence": "LTS 每 2 年一个大版本（8.0→8.4→9.7），创新版每季度；2026 起改用 年份.月份 编号（26.7 / 26.10 …）",
+  "cadence": "LTS 每 2 年一个大版本（8.0→8.4→9.7）；创新版每季度，2026-07 起改用「年份.月份」编号（26.7 / 26.10 …）",
   "items": [
     {
       "series": "8.0",
@@ -62,8 +62,9 @@
       "latest_binary": "26.10.0",
       "policy": "innovation",
       "recommended": false,
-      "note": "首个采用 年份.月份 新编号的版本，非 LTS。适合验证新特性，不建议生产长期使用；下一个创新版发布后即停止维护。",
-      "latest_date": "2026-10-20"
+      "note": "采用「年份.月份」日历编号的第二个版本（首个是 2026-07 的 26.7，已随下个创新版发布而停止维护），非 LTS。适合验证新特性，不建议生产长期使用。",
+      "latest_date": "2026-10-20",
+      "released_after": "26.7"
     }
   ],
   "eol_innovation": [

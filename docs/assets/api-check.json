@@ -1,6 +1,6 @@
 {
   "tool": "scripts/dev/api-check.mjs",
-  "generated_at": "2026-12-14T05:57:32.137Z",
+  "generated_at": "2026-12-14T06:07:10.745Z",
   "base": "http://127.0.0.1:2233",
   "plugin": "sql_manager",
   "cookie_file": "/tmp/bt-panel-cookie.json",
@@ -19,7 +19,7 @@
       "method": "ping",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=ping",
       "http": 200,
-      "elapsed_ms": 39,
+      "elapsed_ms": 61,
       "ok": true,
       "status": true,
       "message": "",
@@ -45,7 +45,7 @@
       "method": "get_env",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=get_env",
       "http": 200,
-      "elapsed_ms": 12,
+      "elapsed_ms": 14,
       "ok": true,
       "status": true,
       "message": "",
@@ -80,24 +80,24 @@
           "data": {
             "root": "/www/server/sql_manager",
             "registry": "/www/server/sql_manager/db/registry.json",
-            "managed": 1,
+            "managed": 2,
             "backups": "/www/server/sql_manager/backups",
             "jobs": "/www/server/sql_manager/jobs"
           },
           "observer": {
             "enabled": true,
             "running": true,
-            "pid": 412703,
+            "pid": 416583,
             "db": "/www/server/sql_manager/db/monitor.sqlite3",
-            "db_size": 32768,
+            "db_size": 40960,
             "interval": 5,
             "retention_days": 7
           },
           "host": {
             "cpu": 48,
-            "mem": 57550524416,
+            "mem": 57516171264,
             "mem_total": 67055898624,
-            "disk_free": 868900524032,
+            "disk_free": 868690317312,
             "disk_total": 943940464640,
             "distro": {
               "id": "debian",
@@ -115,7 +115,7 @@
       "method": "get_overview",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=get_overview",
       "http": 200,
-      "elapsed_ms": 91,
+      "elapsed_ms": 82,
       "ok": true,
       "status": true,
       "message": "",
@@ -123,7 +123,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 8158,
+      "response_size_bytes": 4633,
       "response": {
         "status": true,
         "msg": "",
@@ -142,14 +142,14 @@
               "socket_ready": true,
               "datadir": "/www/server/mysql_mgr/data/8.4.13",
               "basedir": "/www/server/mysql_mgr/8.4.13",
-              "size": 2264104022,
+              "size": 2264105804,
               "lts": true,
               "eol": "2032-04-30",
               "policy": "lts",
               "origin": "failed",
               "incomplete": false,
               "started_at": 1797227234,
-              "uptime": 63,
+              "uptime": 642,
               "dbs": 0,
               "users": 0
             }
@@ -157,6 +157,91 @@
           "count": 1,
           "running": 1,
           "jobs": [
+            {
+              "job_id": "build-974-20261214-140553",
+              "kind": "build",
+              "title": "构建 MySQL 9.7.4（源码）",
+              "ver": "9.7.4",
+              "status": "running",
+              "phase": "download",
+              "progress": 21,
+              "message": "下载中 195.0/409.6 MB（2.6 MB/s）",
+              "error": "",
+              "created_at": 1797228353,
+              "started_at": 1797228353,
+              "ended_at": 0,
+              "payload": {
+                "ver": "9.7.4",
+                "series": "9.7",
+                "method": "source",
+                "port": 3307,
+                "basedir": "/www/server/mysql_mgr/9.7.4",
+                "datadir": "/www/server/mysql_mgr/data/9.7.4",
+                "url": "",
+                "md5": "dbc4f76f6bedab22a136af9ed846b2cf",
+                "root_password": "Source#Build!2026",
+                "root_user": "root",
+                "socket": "/www/server/mysql_mgr/run/9.7.4/mysql.sock",
+                "pid_file": "/www/server/mysql_mgr/run/9.7.4/mysql.pid",
+                "cnf": "/www/server/mysql_mgr/run/9.7.4/my.cnf",
+                "unit": "sql-manager-mysql-9_7_4",
+                "archive": "",
+                "cmake_extra": "",
+                "opt_profile": "general-8g"
+              }
+            },
+            {
+              "job_id": "releases-x-20261214-140135",
+              "kind": "releases",
+              "title": "刷新 MySQL 版本列表",
+              "ver": "",
+              "status": "done",
+              "phase": "done",
+              "progress": 100,
+              "message": "刷新完成：25 个补丁",
+              "error": "",
+              "created_at": 1797228095,
+              "started_at": 1797228095,
+              "ended_at": 1797228126,
+              "payload": {}
+            },
+            {
+              "job_id": "releases-x-20261214-140106",
+              "kind": "releases",
+              "title": "刷新 MySQL 版本列表",
+              "ver": "",
+              "status": "failed",
+              "phase": "failed",
+              "progress": 0,
+              "message": "worker 脚本缺失（已修复）",
+              "error": "sm_task.py not found",
+              "created_at": 1797228066,
+              "started_at": 1797228066,
+              "ended_at": 1797228095,
+              "payload": {}
+            },
+            {
+              "job_id": "backup-8413-20261214-140043",
+              "kind": "backup",
+              "title": "物理备份 MySQL 8.4.13",
+              "ver": "8.4.13",
+              "status": "done",
+              "phase": "done",
+              "progress": 100,
+              "message": "备份完成：8.4.13-20261214-140043-physical.tar.gz（1.9 MB）",
+              "error": "",
+              "created_at": 1797228043,
+              "started_at": 1797228043,
+              "ended_at": 1797228045,
+              "payload": {
+                "ver": "8.4.13",
+                "type": "physical",
+                "databases": [],
+                "note": "验收：物理备份",
+                "compress": true,
+                "lock_tables": false
+              }
+            },
             {
               "job_id": "restore-8413-20261214-135116",
               "kind": "restore",
@@ -202,140 +287,19 @@
                 "compress": true,
                 "lock_tables": false
               }
-            },
-            {
-              "job_id": "backup-8413-20261214-134839",
-              "kind": "backup",
-              "title": "逻辑备份 MySQL 8.4.13",
-              "ver": "8.4.13",
-              "status": "done",
-              "phase": "done",
-              "progress": 100,
-              "message": "备份完成：8.4.13-20261214-134839-2db.sql.gz（0.0 MB）",
-              "error": "",
-              "created_at": 1797227319,
-              "started_at": 1797227319,
-              "ended_at": 1797227319,
-              "payload": {
-                "ver": "8.4.13",
-                "type": "logical",
-                "databases": [],
-                "note": "验收：全库逻辑备份",
-                "compress": true,
-                "lock_tables": false
-              }
-            },
-            {
-              "job_id": "install-8413-20261214-134709",
-              "kind": "install",
-              "title": "安装 MySQL 8.4.13（官方二进制）",
-              "ver": "8.4.13",
-              "status": "done",
-              "phase": "done",
-              "progress": 100,
-              "message": "MySQL 8.4.13 安装完成（端口 3306）",
-              "error": "",
-              "created_at": 1797227229,
-              "started_at": 1797227229,
-              "ended_at": 1797227234,
-              "payload": {
-                "ver": "8.4.13",
-                "series": "8.4",
-                "method": "binary",
-                "port": 3306,
-                "basedir": "/www/server/mysql_mgr/8.4.13",
-                "datadir": "/www/server/mysql_mgr/data/8.4.13",
-                "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz",
-                "md5": "a9df9b2879009eb0bfdb9ece3315a3b1",
-                "root_password": "QVhyCH1lMV=gHLskRzml",
-                "root_user": "root",
-                "socket": "/www/server/mysql_mgr/run/8.4.13/mysql.sock",
-                "pid_file": "/www/server/mysql_mgr/run/8.4.13/mysql.pid",
-                "cnf": "/www/server/mysql_mgr/run/8.4.13/my.cnf",
-                "unit": "sql-manager-mysql-8_4_13",
-                "archive": "",
-                "cmake_extra": "",
-                "opt_profile": "general-8g"
-              }
-            },
-            {
-              "job_id": "install-8413-20261214-134639",
-              "kind": "install",
-              "title": "安装 MySQL 8.4.13（官方二进制）",
-              "ver": "8.4.13",
-              "status": "failed",
-              "phase": "failed",
-              "progress": 82,
-              "message": "启动后 socket 未就绪：2026-12-14T05:47:14.461238Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended. / 2026-12-14T05:47:14.639828Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed. / 2026-12-14T05:47:14.639853Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel. / 2026-12-14T05:47:14.665052Z 0 [System] [MY-010931] [Server] /www/server/mysql_mgr/8.4.13/bin/mysqld: ready for connections. Version: '8.4.",
-              "error": "启动后 socket 未就绪：2026-12-14T05:47:14.461238Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended. / 2026-12-14T05:47:14.639828Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed. / 2026-12-14T05:47:14.639853Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel. / 2026-12-14T05:47:14.665052Z 0 [System] [MY-010931] [Server] /www/server/mysql_mgr/8.4.13/bin/mysqld: ready for connections. Version: '8.4.",
-              "created_at": 1797227199,
-              "started_at": 1797227199,
-              "ended_at": 1797227323,
-              "payload": {
-                "ver": "8.4.13",
-                "series": "8.4",
-                "method": "binary",
-                "port": 3306,
-                "basedir": "/www/server/mysql_mgr/8.4.13",
-                "datadir": "/www/server/mysql_mgr/data/8.4.13",
-                "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz",
-                "md5": "a9df9b2879009eb0bfdb9ece3315a3b1",
-                "root_password": "pLYD1Ng3myjGgnjM#HsE",
-                "root_user": "root",
-                "socket": "/www/server/sql_manager/run/8.4.13/mysql.sock",
-                "pid_file": "/www/server/sql_manager/run/8.4.13/mysql.pid",
-                "cnf": "/www/server/sql_manager/run/8.4.13/my.cnf",
-                "unit": "sql-manager-mysql-8_4_13",
-                "archive": "",
-                "cmake_extra": "",
-                "opt_profile": "general-8g"
-              }
-            },
-            {
-              "job_id": "install-8413-20261214-134508",
-              "kind": "install",
-              "title": "安装 MySQL 8.4.13（官方二进制）",
-              "ver": "8.4.13",
-              "status": "failed",
-              "phase": "failed",
-              "progress": 82,
-              "message": "启动后 socket 未就绪：2026-12-14T05:47:14.461238Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended. / 2026-12-14T05:47:14.639828Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed. / 2026-12-14T05:47:14.639853Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel. / 2026-12-14T05:47:14.665052Z 0 [System] [MY-010931] [Server] /www/server/mysql_mgr/8.4.13/bin/mysqld: ready for connections. Version: '8.4.",
-              "error": "启动后 socket 未就绪：2026-12-14T05:47:14.461238Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended. / 2026-12-14T05:47:14.639828Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed. / 2026-12-14T05:47:14.639853Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel. / 2026-12-14T05:47:14.665052Z 0 [System] [MY-010931] [Server] /www/server/mysql_mgr/8.4.13/bin/mysqld: ready for connections. Version: '8.4.",
-              "created_at": 1797227108,
-              "started_at": 1797227108,
-              "ended_at": 1797227265,
-              "payload": {
-                "ver": "8.4.13",
-                "series": "8.4",
-                "method": "binary",
-                "port": 3306,
-                "basedir": "/www/server/mysql_mgr/8.4.13",
-                "datadir": "/www/server/mysql_mgr/data/8.4.13",
-                "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz",
-                "md5": "a9df9b2879009eb0bfdb9ece3315a3b1",
-                "root_password": "qa1+P%XZdO78+oX+P9Ka",
-                "root_user": "root",
-                "socket": "/www/server/sql_manager/run/8.4.13/mysql.sock",
-                "pid_file": "/www/server/sql_manager/run/8.4.13/mysql.pid",
-                "cnf": "/www/server/sql_manager/run/8.4.13/my.cnf",
-                "unit": "sql-manager-mysql-8_4_13",
-                "archive": "",
-                "cmake_extra": "",
-                "opt_profile": "general-8g"
-              }
             }
           ],
           "summary": {
-            "running": 0,
-            "failed": 2,
+            "running": 1,
+            "failed": 1,
             "total": 6
           },
           "observer": {
             "enabled": true,
             "running": true,
-            "pid": 412703,
+            "pid": 416583,
             "db": "/www/server/sql_manager/db/monitor.sqlite3",
-            "db_size": 32768,
+            "db_size": 40960,
             "interval": 5,
             "retention_days": 7
           },
@@ -345,7 +309,7 @@
             "alerts": [
               {
                 "level": "warn",
-                "title": "缓冲池命中率偏低（92.94%）",
+                "title": "缓冲池命中率偏低（96.28%）",
                 "detail": "物理读偏多，考虑增大 innodb_buffer_pool_size。",
                 "fix": "config:8.4.13"
               }
@@ -353,9 +317,9 @@
           },
           "host": {
             "cpu": 48,
-            "mem": 57544859648,
+            "mem": 57502265344,
             "mem_total": 67055898624,
-            "disk_free": 868900524032,
+            "disk_free": 868690317312,
             "disk_total": 943940464640,
             "distro": {
               "id": "debian",
@@ -380,7 +344,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 615,
+      "response_size_bytes": 616,
       "response": {
         "status": true,
         "msg": "",
@@ -399,14 +363,14 @@
               "socket_ready": true,
               "datadir": "/www/server/mysql_mgr/data/8.4.13",
               "basedir": "/www/server/mysql_mgr/8.4.13",
-              "size": 2264104022,
+              "size": 2264105804,
               "lts": true,
               "eol": "2032-04-30",
               "policy": "lts",
               "origin": "failed",
               "incomplete": false,
               "started_at": 1797227234,
-              "uptime": 63,
+              "uptime": 642,
               "dbs": 0,
               "users": 0
             }
@@ -415,7 +379,7 @@
           "default": "8.4.13",
           "registry": {
             "schema": 1,
-            "managed": 1
+            "managed": 2
           }
         }
       }
@@ -432,7 +396,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 5420,
+      "response_size_bytes": 5421,
       "response": {
         "status": true,
         "msg": "",
@@ -478,7 +442,7 @@
             "socket": "/www/server/mysql_mgr/run/8.4.13/mysql.sock",
             "socket_ready": true,
             "datadir": "/www/server/mysql_mgr/data/8.4.13",
-            "uptime": 63,
+            "uptime": 642,
             "full_version": "8.4.13",
             "connections": 1,
             "threads_running": 2,
@@ -596,7 +560,7 @@
           },
           "disk": {
             "basedir": 1573001224,
-            "datadir": 2264104022
+            "datadir": 2264105804
           }
         }
       }
@@ -605,7 +569,7 @@
       "method": "releases",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=releases",
       "http": 200,
-      "elapsed_ms": 52,
+      "elapsed_ms": 56,
       "ok": true,
       "status": true,
       "message": "",
@@ -613,7 +577,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 7466,
+      "response_size_bytes": 12732,
       "response": {
         "status": true,
         "msg": "",
@@ -631,7 +595,7 @@
               "latest_binary": "26.10.0",
               "policy": "innovation",
               "recommended": false,
-              "note": "首个采用 年份.月份 新编号的版本，非 LTS。适合验证新特性，不建议生产长期使用；下一个创新版发布后即停止维护。",
+              "note": "采用「年份.月份」日历编号的第二个版本（首个是 2026-07 的 26.7，已随下个创新版发布而停止维护），非 LTS。适合验证新特性，不建议生产长期使用。",
               "patches": [
                 {
                   "patch": "26.10.0",
@@ -699,6 +663,19 @@
                     "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.1-linux-glibc2.28-x86_64-minimal.tar.xz",
                     "md5": "cdd5bc9735c87bdfa3019b7ba2c25c47",
                     "size": 83047712
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "9.7.0",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.0-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "c02cabe863c6128442711ddea4c66e7d",
+                  "size": 978775044,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.0-linux-glibc2.28-x86_64-minimal.tar.xz",
+                    "md5": "b9f4fe3f6d1754212f3ed2f201b16245",
+                    "size": 83260084
                   },
                   "lts": true
                 }
@@ -770,6 +747,85 @@
                     "size": 80073644
                   },
                   "lts": true
+                },
+                {
+                  "patch": "8.4.8",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.8-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "2183f24aeaef90d93905dcbd9215176c",
+                  "size": 919962180,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.8-linux-glibc2.28-x86_64-minimal.tar.xz",
+                    "md5": "684c45489b361fabfb17155b7a9fca08",
+                    "size": 66039584
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.4.7",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.7-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "cf91da52190c223e860614d5e3c4ba8d",
+                  "size": 919884932,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.7-linux-glibc2.28-x86_64-minimal.tar.xz",
+                    "md5": "4316ed2db397c3ba50ca29bb614d65fd",
+                    "size": 66043836
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.4.6",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.6-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "3fd28aa10ce889a1778308c89120e55f",
+                  "size": 0,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.6-linux-glibc2.28-x86_64-minimal.tar.xz",
+                    "md5": "bd553c0fb9bc3e990a584d02be910f70",
+                    "size": 66009936
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.4.5",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.5-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "2c72f0f967cb82ec43086553521843ed",
+                  "size": 917711388,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.5-linux-glibc2.28-x86_64-minimal.tar.xz",
+                    "md5": "c324128a16b1dcd61fc4edaf905a5fc4",
+                    "size": 65944384
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.4.4",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.4-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "13d599e5a9cb5e53996ee1bf6442fc4f",
+                  "size": 909004856,
+                  "minimal": null,
+                  "lts": true
+                },
+                {
+                  "patch": "8.4.3",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.3-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "0d7f2af1ac4fa3afca87608a3dec5596",
+                  "size": 908299408,
+                  "minimal": null,
+                  "lts": true
+                },
+                {
+                  "patch": "8.4.2",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.2-linux-glibc2.28-x86_64.tar.xz",
+                  "md5": "7ab54b14a4aefc42f666a1804dbb0374",
+                  "size": 482046400,
+                  "minimal": null,
+                  "lts": true
                 }
               ],
               "installed": [
@@ -828,14 +884,105 @@
                     "size": 61135184
                   },
                   "lts": true
+                },
+                {
+                  "patch": "8.0.42",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "755172f2aafb88dacd8514fe1d27e79b",
+                  "size": 868266144,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.42-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "f20ced98976b68e787ddffe3662d687d",
+                    "size": 61073192
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.0.41",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.41-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "736d3800cf5e8504eddf0701c42c2ad5",
+                  "size": 0,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.41-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "ddca95d04bfd71b917d48726a219d7fd",
+                    "size": 61028952
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.0.40",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.40-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "8848417f38d75c21bc4ce778eb9d4377",
+                  "size": 858950708,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.40-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "230b11ab4dbd84f1a3349559e6ed6bec",
+                    "size": 60957800
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.0.39",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.39-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "1c092c3814b10bfa0794077867f9f4ad",
+                  "size": 443772160,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.39-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "8b268e53998e662d46dfc57292e08993",
+                    "size": 60892392
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.0.37",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.37-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "abb914a3c7c6fc08c07ac3f3f98fe092",
+                  "size": 442916084,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.37-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "797b3cc80b91f4450ef9942bc01cb2ff",
+                    "size": 60872104
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.0.36",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.36-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "5b5f3b27b2cd3c70ca631cf4866ad707",
+                  "size": 439452140,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.36-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "35bfbebdd7985b5687752eac4ba459ae",
+                    "size": 60593260
+                  },
+                  "lts": true
+                },
+                {
+                  "patch": "8.0.35",
+                  "date": "",
+                  "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.35-linux-glibc2.17-x86_64.tar.xz",
+                  "md5": "c17075cfc58d8cd25cea4be36d77eed2",
+                  "size": 439284500,
+                  "minimal": {
+                    "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.35-linux-glibc2.17-x86_64-minimal.tar.xz",
+                    "md5": "d9ce0f4ee9a4dde3c5259898f245f496",
+                    "size": 60580384
+                  },
+                  "lts": true
                 }
               ],
               "installed": []
             }
           ],
-          "fetched_at": 1797200000,
-          "cached": false,
-          "source": "cdn.mysql.com 官方 .md5 文件（逐个拉取）与 HEAD Content-Length",
+          "fetched_at": 1797228126,
+          "cached": true,
+          "source": "cdn.mysql.com 官方 .md5 文件（逐个拉取）与 HEAD Content-Length + 自动刷新缓存",
           "tarball": {
             "url_template": "https://cdn.mysql.com/archives/mysql-{series}/{file}",
             "file_template": "mysql-{patch}-linux-glibc{glibc}-x86_64{suffix}.tar.xz",
@@ -857,7 +1004,7 @@
       "method": "install_methods",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=install_methods",
       "http": 200,
-      "elapsed_ms": 52,
+      "elapsed_ms": 48,
       "ok": true,
       "status": true,
       "message": "",
@@ -914,7 +1061,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 2123,
+      "response_size_bytes": 1981,
       "response": {
         "status": true,
         "msg": "",
@@ -1037,25 +1184,15 @@
             },
             {
               "pkg": "numactl",
-              "state": "missing"
+              "state": "ok"
             },
             {
               "pkg": "procps",
               "state": "ok"
             }
           ],
-          "missing": [
-            "numactl"
-          ],
-          "plan": [
-            {
-              "cmd": "apt-get install -y numactl",
-              "packages": [
-                "numactl"
-              ],
-              "note": "缺失包一键安装命令"
-            }
-          ],
+          "missing": [],
+          "plan": [],
           "toolchain": {
             "cmake": "cmake version 3.31.6",
             "gcc": "gcc (Debian 14.2.0-19) 14.2.0",
@@ -1087,12 +1224,34 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 9258,
+      "response_size_bytes": 9789,
       "response": {
         "status": true,
         "msg": "",
         "data": {
           "jobs": [
+            {
+              "job_id": "backup-8413-20261214-140043",
+              "kind": "backup",
+              "title": "物理备份 MySQL 8.4.13",
+              "ver": "8.4.13",
+              "status": "done",
+              "phase": "done",
+              "progress": 100,
+              "message": "备份完成：8.4.13-20261214-140043-physical.tar.gz（1.9 MB）",
+              "error": "",
+              "created_at": 1797228043,
+              "started_at": 1797228043,
+              "ended_at": 1797228045,
+              "payload": {
+                "ver": "8.4.13",
+                "type": "physical",
+                "databases": [],
+                "note": "验收：物理备份",
+                "compress": true,
+                "lock_tables": false
+              }
+            },
             {
               "job_id": "restore-8413-20261214-135116",
               "kind": "restore",
@@ -1334,7 +1493,7 @@
       "method": "jobs_summary",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=jobs_summary",
       "http": 200,
-      "elapsed_ms": 48,
+      "elapsed_ms": 52,
       "ok": true,
       "status": true,
       "message": "",
@@ -1342,15 +1501,22 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 96,
+      "response_size_bytes": 234,
       "response": {
         "status": true,
         "msg": "",
         "data": {
-          "total": 8,
-          "running": 0,
-          "failed": 4,
-          "running_jobs": []
+          "total": 12,
+          "running": 1,
+          "failed": 5,
+          "running_jobs": [
+            {
+              "job_id": "build-974-20261214-140553",
+              "title": "构建 MySQL 9.7.4（源码）",
+              "progress": 21,
+              "phase": "download"
+            }
+          ]
         }
       }
     },
@@ -1358,7 +1524,7 @@
       "method": "service_status",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=service_status",
       "http": 200,
-      "elapsed_ms": 31,
+      "elapsed_ms": 28,
       "ok": true,
       "status": true,
       "message": "",
@@ -1366,7 +1532,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 426,
+      "response_size_bytes": 427,
       "response": {
         "status": true,
         "msg": "",
@@ -1379,7 +1545,7 @@
           "socket": "/www/server/mysql_mgr/run/8.4.13/mysql.sock",
           "socket_ready": true,
           "datadir": "/www/server/mysql_mgr/data/8.4.13",
-          "uptime": 64,
+          "uptime": 642,
           "full_version": "8.4.13",
           "connections": 1,
           "threads_running": 2,
@@ -1396,7 +1562,7 @@
       "method": "processlist",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=processlist",
       "http": 200,
-      "elapsed_ms": 53,
+      "elapsed_ms": 52,
       "ok": true,
       "status": true,
       "message": "",
@@ -1404,7 +1570,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 353,
+      "response_size_bytes": 355,
       "response": {
         "status": true,
         "msg": "",
@@ -1416,12 +1582,12 @@
               "host": "localhost",
               "db": "",
               "command": "Daemon",
-              "time": 63,
+              "time": 641,
               "state": "Waiting on empty queue",
               "info": ""
             },
             {
-              "id": 65,
+              "id": 404,
               "user": "root",
               "host": "localhost",
               "db": "",
@@ -1439,7 +1605,7 @@
       "method": "cnf_get",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=cnf_get",
       "http": 200,
-      "elapsed_ms": 17,
+      "elapsed_ms": 18,
       "ok": true,
       "status": true,
       "message": "",
@@ -2370,7 +2536,7 @@
       "method": "cnf_kb",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=cnf_kb",
       "http": 200,
-      "elapsed_ms": 51,
+      "elapsed_ms": 50,
       "ok": true,
       "status": true,
       "message": "",
@@ -3016,7 +3182,7 @@
       "method": "cnf_profiles",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=cnf_profiles",
       "http": 200,
-      "elapsed_ms": 48,
+      "elapsed_ms": 47,
       "ok": true,
       "status": true,
       "message": "",
@@ -3297,7 +3463,7 @@
               "id": "conns",
               "title": "连接数余量",
               "level": "ok",
-              "detail": "峰值 1 / 上限 800",
+              "detail": "峰值 3 / 上限 800",
               "fix": null
             },
             {
@@ -3343,12 +3509,44 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 516,
+      "response_size_bytes": 1354,
       "response": {
         "status": true,
         "msg": "",
         "data": {
           "snapshots": [
+            {
+              "id": "20261214-140214-pre-save",
+              "file": "/www/server/sql_manager/snapshots/8.4.13/20261214-140214-pre-save.cnf",
+              "created_at": 1797228134,
+              "note": "pre-save",
+              "size": 1488,
+              "source_mtime": 1797227725
+            },
+            {
+              "id": "20261214-140214-pre-restore",
+              "file": "/www/server/sql_manager/snapshots/8.4.13/20261214-140214-pre-restore.cnf",
+              "created_at": 1797228134,
+              "note": "pre-restore",
+              "size": 1582,
+              "source_mtime": 1797228134
+            },
+            {
+              "id": "20261214-140155-pre-save",
+              "file": "/www/server/sql_manager/snapshots/8.4.13/20261214-140155-pre-save.cnf",
+              "created_at": 1797228115,
+              "note": "pre-save",
+              "size": 1488,
+              "source_mtime": 1797227725
+            },
+            {
+              "id": "20261214-140155-pre-restore",
+              "file": "/www/server/sql_manager/snapshots/8.4.13/20261214-140155-pre-restore.cnf",
+              "created_at": 1797228115,
+              "note": "pre-restore",
+              "size": 1582,
+              "source_mtime": 1797228115
+            },
             {
               "id": "20261214-135525-pre-save",
               "file": "/www/server/sql_manager/snapshots/8.4.13/20261214-135525-pre-save.cnf",
@@ -3366,7 +3564,7 @@
               "source_mtime": 1797227233
             }
           ],
-          "count": 2,
+          "count": 6,
           "dir": "/www/server/sql_manager/snapshots/8.4.13"
         }
       }
@@ -3698,7 +3896,7 @@
       "method": "db_list",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=db_list",
       "http": 200,
-      "elapsed_ms": 108,
+      "elapsed_ms": 64,
       "ok": true,
       "status": true,
       "message": "",
@@ -3795,7 +3993,7 @@
               "charset": "utf8mb4",
               "collation": "utf8mb4_0900_ai_ci",
               "tables": 114,
-              "rows": 3031622,
+              "rows": 3032646,
               "size": 0,
               "data_size": 0,
               "index_size": 0,
@@ -6129,12 +6327,27 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 961,
+      "response_size_bytes": 1100,
       "response": {
         "status": true,
         "msg": "",
         "data": {
           "backups": [
+            {
+              "file": "8.4.13-20261214-140043-physical.tar.gz",
+              "path": "/www/server/sql_manager/backups/8.4.13/8.4.13-20261214-140043-physical.tar.gz",
+              "size": 2016501,
+              "created_at": 1797228045,
+              "type": "physical",
+              "databases": [
+                "*"
+              ],
+              "tables": 0,
+              "note": "验收：物理备份",
+              "sha256": "ec3ea8fe0c64eb9a94e219cc02d066e06e0e6eed57145baa4d0cee0e07a8aa25",
+              "verified": false,
+              "age_hours": 0
+            },
             {
               "file": "8.4.13-20261214-134839-2db.sql.gz",
               "path": "/www/server/sql_manager/backups/8.4.13/8.4.13-20261214-134839-2db.sql.gz",
@@ -6150,27 +6363,22 @@
               "sha256": "9de5a0612f0e813fa4cdac8a3dfaafba666f5b3366f8feb4cf3ba27adbb70c39",
               "verified": true,
               "age_hours": 0
-            },
-            {
-              "file": "8.4.13-20261214-134839-1db.sql.gz",
-              "path": "/www/server/sql_manager/backups/8.4.13/8.4.13-20261214-134839-1db.sql.gz",
-              "size": 10441,
-              "created_at": 1797227319,
-              "type": "logical",
-              "databases": [
-                "app_db"
-              ],
-              "tables": 2,
-              "note": "验收：单库备份",
-              "sha256": "6941fc494238a7b3332fe30b573ce2ce2b785bba4a9af0f9bf1a76d26ca29663",
-              "verified": true,
-              "age_hours": 0
             }
           ],
           "count": 2,
-          "total_size": 22601,
+          "total_size": 2028661,
           "dir": "/www/server/sql_manager/backups/8.4.13",
-          "schedule": {}
+          "schedule": {
+            "enabled": true,
+            "cron": "0 3 * * *",
+            "keep": 5,
+            "type": "logical",
+            "databases": [
+              "app_db",
+              "demo_db"
+            ],
+            "updated_at": 1797228066
+          }
         }
       }
     },
@@ -6257,26 +6465,26 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 373,
+      "response_size_bytes": 375,
       "response": {
         "status": true,
         "msg": "",
         "data": {
           "enabled": true,
           "running": true,
-          "pid": 412703,
+          "pid": 416583,
           "db": "/www/server/sql_manager/db/monitor.sqlite3",
-          "db_size": 32768,
+          "db_size": 40960,
           "interval": 5,
           "retention_days": 7,
-          "points": 84,
-          "last_sample": 1797227848,
+          "points": 203,
+          "last_sample": 1797228429,
           "stale": false,
           "versions": [
             {
               "ver": "8.4.13",
-              "points": 84,
-              "last": 1797227848
+              "points": 203,
+              "last": 1797228429
             }
           ],
           "db_file": "/www/server/sql_manager/db/monitor.sqlite3"
@@ -6287,7 +6495,7 @@
       "method": "monitor_snapshot",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=monitor_snapshot",
       "http": 200,
-      "elapsed_ms": 11,
+      "elapsed_ms": 14,
       "ok": true,
       "status": true,
       "message": "",
@@ -6295,7 +6503,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 4069,
+      "response_size_bytes": 8914,
       "response": {
         "status": true,
         "msg": "",
@@ -6541,44 +6749,384 @@
               "hit_rate": 92.937,
               "deadlocks": 0,
               "uptime": 61
+            },
+            {
+              "ts": 1797227850,
+              "qps": 3.82,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 355.7,
+              "bps_out": 6930.9,
+              "slow": 0,
+              "selects": 0.23,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.654,
+              "deadlocks": 0,
+              "uptime": 90
+            },
+            {
+              "ts": 1797227880,
+              "qps": 0.6,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 47.6,
+              "bps_out": 2776.7,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.654,
+              "deadlocks": 0,
+              "uptime": 120
+            },
+            {
+              "ts": 1797227910,
+              "qps": 0.62,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 49.6,
+              "bps_out": 2892.7,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.718,
+              "deadlocks": 0,
+              "uptime": 149
+            },
+            {
+              "ts": 1797227940,
+              "qps": 0.6,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 47.6,
+              "bps_out": 2777,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.718,
+              "deadlocks": 0,
+              "uptime": 179
+            },
+            {
+              "ts": 1797227970,
+              "qps": 0.56,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 44.2,
+              "bps_out": 2578.6,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.718,
+              "deadlocks": 0,
+              "uptime": 212
+            },
+            {
+              "ts": 1797228000,
+              "qps": 0.5,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 39.7,
+              "bps_out": 2314.2,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.718,
+              "deadlocks": 0,
+              "uptime": 241
+            },
+            {
+              "ts": 1797228030,
+              "qps": 0.92,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 70.4,
+              "bps_out": 2907.9,
+              "slow": 0,
+              "selects": 0.04,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.719,
+              "deadlocks": 0,
+              "uptime": 270
+            },
+            {
+              "ts": 1797228060,
+              "qps": 0.6,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 47.6,
+              "bps_out": 2776.8,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.719,
+              "deadlocks": 0,
+              "uptime": 300
+            },
+            {
+              "ts": 1797228090,
+              "qps": 1.32,
+              "tps": 0,
+              "conns": 3,
+              "threads_running": 2.2,
+              "bps_in": 115,
+              "bps_out": 4346.4,
+              "slow": 0,
+              "selects": 0.07,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.731,
+              "deadlocks": 0,
+              "uptime": 329
+            },
+            {
+              "ts": 1797228120,
+              "qps": 1.83,
+              "tps": 0,
+              "conns": 3,
+              "threads_running": 2.3,
+              "bps_in": 158,
+              "bps_out": 4298.2,
+              "slow": 0,
+              "selects": 0.07,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.841,
+              "deadlocks": 0,
+              "uptime": 359
+            },
+            {
+              "ts": 1797228150,
+              "qps": 1.12,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 92.9,
+              "bps_out": 2928,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.897,
+              "deadlocks": 0,
+              "uptime": 388
+            },
+            {
+              "ts": 1797228180,
+              "qps": 0.6,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 47.6,
+              "bps_out": 2780,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.926,
+              "deadlocks": 0,
+              "uptime": 418
+            },
+            {
+              "ts": 1797228210,
+              "qps": 1.14,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 96,
+              "bps_out": 3067.5,
+              "slow": 0,
+              "selects": 0.09,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 95.973,
+              "deadlocks": 0,
+              "uptime": 452
+            },
+            {
+              "ts": 1797228240,
+              "qps": 0.6,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 47.6,
+              "bps_out": 2780.3,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.035,
+              "deadlocks": 0,
+              "uptime": 482
+            },
+            {
+              "ts": 1797228270,
+              "qps": 0.53,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 41.6,
+              "bps_out": 2432.8,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.035,
+              "deadlocks": 0,
+              "uptime": 510
+            },
+            {
+              "ts": 1797228300,
+              "qps": 1.62,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 160.7,
+              "bps_out": 3733.5,
+              "slow": 0,
+              "selects": 0.13,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.158,
+              "deadlocks": 0,
+              "uptime": 539
+            },
+            {
+              "ts": 1797228330,
+              "qps": 0.6,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 47.6,
+              "bps_out": 2780.6,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.281,
+              "deadlocks": 0,
+              "uptime": 569
+            },
+            {
+              "ts": 1797228360,
+              "qps": 0.62,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 49.6,
+              "bps_out": 2896.5,
+              "slow": 0,
+              "selects": 0,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.281,
+              "deadlocks": 0,
+              "uptime": 598
+            },
+            {
+              "ts": 1797228390,
+              "qps": 1.05,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 88,
+              "bps_out": 2929.2,
+              "slow": 0,
+              "selects": 0.04,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.281,
+              "deadlocks": 0,
+              "uptime": 632
+            },
+            {
+              "ts": 1797228420,
+              "qps": 3,
+              "tps": 0,
+              "conns": 1,
+              "threads_running": 2,
+              "bps_in": 291.5,
+              "bps_out": 3133.9,
+              "slow": 0,
+              "selects": 0.1,
+              "inserts": 0,
+              "updates": 0,
+              "deletes": 0,
+              "hit_rate": 96.281,
+              "deadlocks": 0,
+              "uptime": 642
             }
           ],
           "latest": {
-            "ts": 1797227820,
-            "qps": 0.6,
+            "ts": 1797228420,
+            "qps": 3,
             "tps": 0,
             "conns": 1,
             "threads_running": 2,
-            "bps_in": 47.6,
-            "bps_out": 2770.8,
+            "bps_in": 291.5,
+            "bps_out": 3133.9,
             "slow": 0,
-            "selects": 0,
+            "selects": 0.1,
             "inserts": 0,
             "updates": 0,
             "deletes": 0,
-            "hit_rate": 92.937,
+            "hit_rate": 96.281,
             "deadlocks": 0,
-            "uptime": 61
+            "uptime": 642
           },
           "summary": {
-            "qps_avg": 1.38,
+            "qps_avg": 1.22,
             "qps_max": 3.93,
-            "conns_max": 1,
+            "conns_max": 3,
             "slow_total": 0,
-            "points": 14
+            "points": 34
           },
           "sources": {
             "observer": true,
             "server": false,
             "uptime": 0
           },
-          "now": 1797227851,
+          "now": 1797228430,
           "observer": {
             "enabled": true,
             "running": true,
-            "pid": 412703,
+            "pid": 416583,
             "db": "/www/server/sql_manager/db/monitor.sqlite3",
-            "db_size": 32768,
+            "db_size": 40960,
             "interval": 5,
             "retention_days": 7
           }
@@ -6589,7 +7137,7 @@
       "method": "monitor_diagnose",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=monitor_diagnose",
       "http": 200,
-      "elapsed_ms": 53,
+      "elapsed_ms": 54,
       "ok": true,
       "status": true,
       "message": "",
@@ -6597,7 +7145,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 779,
+      "response_size_bytes": 780,
       "response": {
         "status": true,
         "msg": "",
@@ -6608,14 +7156,14 @@
               "id": "running",
               "title": "采集器进程",
               "level": "ok",
-              "detail": "pid=412703，间隔 5s",
+              "detail": "pid=416583，间隔 5s",
               "fix": ""
             },
             {
               "id": "stale",
               "title": "样本新鲜度",
               "level": "ok",
-              "detail": "共 84 条样本，最近 3 秒前",
+              "detail": "共 203 条样本，最近 1 秒前",
               "fix": ""
             },
             {
@@ -6649,7 +7197,7 @@
       "method": "monitor_innodb",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=monitor_innodb",
       "http": 200,
-      "elapsed_ms": 60,
+      "elapsed_ms": 56,
       "ok": true,
       "status": true,
       "message": "",
@@ -6657,28 +7205,28 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 8917,
+      "response_size_bytes": 8918,
       "response": {
         "status": true,
         "msg": "",
         "data": {
           "sections": {
             "buffer_pool": {
-              "hit_rate": 95.654,
-              "read_requests": 26140,
-              "disk_reads": 1136,
+              "hit_rate": 96.481,
+              "read_requests": 32765,
+              "disk_reads": 1153,
               "pages_total": 524288,
-              "pages_free": 522963,
-              "used_ratio": 0.25,
+              "pages_free": 522921,
+              "used_ratio": 0.26,
               "size": 8589934592,
               "dirty_pages": 0
             },
             "io": {
-              "data_reads": 1169,
-              "data_writes": 232,
-              "data_read_bytes": 18680320,
-              "data_written_bytes": 3085312,
-              "log_written_bytes": 51712,
+              "data_reads": 1188,
+              "data_writes": 489,
+              "data_read_bytes": 18958848,
+              "data_written_bytes": 5628928,
+              "log_written_bytes": 117248,
               "log_waits": 0
             },
             "locks": {
@@ -6694,7 +7242,7 @@
               "rows_deleted": 0
             }
           },
-          "raw_excerpt": "\n=====================================\n2026-12-14 13:57:31 140195586864832 INNODB MONITOR OUTPUT\n=====================================\nPer second averages calculated from the last 18 seconds\n-----------------\nBACKGROUND THREAD\n-----------------\nsrv_master_thread loops: 1 srv_active, 0 srv_shutdown, 62 srv_idle\nsrv_master_thread log flush and writes: 0\n----------\nSEMAPHORES\n----------\nOS WAIT ARRAY INFO: reservation count 5\nOS WAIT ARRAY INFO: signal count 5\nRW-shared spins 0, rounds 0, OS waits 0\nRW-excl spins 0, rounds 0, OS waits 0\nRW-sx spins 0, rounds 0, OS waits 0\nSpin rounds per wait: 0.00 RW-shared, 0.00 RW-excl, 0.00 RW-sx\n------------\nTRANSACTIONS\n------------\nTrx id counter 2316\nPurge done for trx's n:o < 2313 undo n:o < 0 state: running but idle\nHistory list length 4\nLIST OF TRANSACTIONS FOR EACH SESSION:\n---TRANSACTION 421670986882264, not started\n0 lock struct(s), heap size 1128, 0 row lock(s)\n---TRANSACTION 421670986881456, not started\n0 lock struct(s), heap size 1128, 0 row lock(s)\n---TRANSACTION 421670986880648, not started\n0 lock struct(s), heap size 1128, 0 row lock(s)\n--------\nFILE I/O\n--------\nI/O thread 0 state: waiting for completed aio requests (insert buffer thread)\nI/O thread 1 state: waiting for completed aio requests (read thread)\nI/O thread 2 state: waiting for completed aio requests (read thread)\nI/O thread 3 state: waiting for completed aio requests (read thread)\nI/O thread 4 state: waiting for completed aio requests (read thread)\nI/O thread 5 state: waiting for completed aio requests (read thread)\nI/O thread 6 state: waiting for completed aio requests (read thread)\nI/O thread 7 state: waiting for completed aio requests (read thread)\nI/O thread 8 state: waiting for completed aio requests (read thread)\nI/O thread 9 state: waiting for completed aio requests (read thread)\nI/O thread 10 state: waiting for completed aio requests (read thread)\nI/O thread 11 state: waiting for completed aio requests (read thread)\nI/O thread 12 state: waiting for completed aio requests (read thread)\nI/O thread 13 state: waiting for completed aio requests (read thread)\nI/O thread 14 state: waiting for completed aio requests (read thread)\nI/O thread 15 state: waiting for completed aio requests (read thread)\nI/O thread 16 state: waiting for completed aio requests (read thread)\nI/O thread 17 state: waiting for completed aio requests (read thread)\nI/O thread 18 state: waiting for completed aio requests (read thread)\nI/O thread 19 state: waiting for completed aio requests (read thread)\nI/O thread 20 state: waiting for completed aio requests (read thread)\nI/O thread 21 state: waiting for completed aio requests (read thread)\nI/O thread 22 state: waiting for completed aio requests (read thread)\nI/O thread 23 state: waiting for completed aio requests (read thread)\nI/O thread 24 state: waiting for completed aio requests (read thread)\nI/O thread 25 state: waiting for completed aio requests (write thread)\nI/O thread 26 state: waiting for completed aio requests (write thread)\nI/O thread 27 state: waiting for completed aio requests (write thread)\nI/O thread 28 state: waiting for completed aio requests (write thread)\nPending normal aio reads: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] , aio writes: [0, 0, 0, 0] ,\n ibuf aio reads:\nPending flushes (fsync) log: 0; buffer pool: 0\n1169 OS file reads, 232 OS file writes, 68 OS fsyncs\n1.29 reads/s, 16384 avg bytes/read, 0.00 writes/s, 0.00 fsyncs/s\n-------------------------------------\nINSERT BUFFER AND ADAPTIVE HASH INDEX\n-------------------------------------\nIbuf: size 1, free list len 0, seg size 2, 0 merges\nmerged operations:\n insert 0, delete mark 0, delete 0\ndiscarded operations:\n insert 0, delete mark 0, delete 0\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\n0.00 hash searches/s, 303.93 non-hash searches/s\n---\nLOG\n---\nLog capacity                 2147483648\nLog capacity used            2147483648\nLog sequence number          19923654\nLog buffer assigned up to    19923654\nLog buffer completed up to   19923654\nLog written up to            19923654\nLog flushed up to            19923654\nAdded dirty pages up to      19923654\nPages flushed up to          19923654\nLast checkpoint at           19923654\nLog minimum file id is       0\nLog maximum file id is       0\n19 log i/o's done, 0.00 log i/o's/second\n----------------------\nBUFFER POOL AND MEMORY\n----------------------\nTotal large memory allocated 0\nDictionary memory allocated 497456\nBuffer pool size   524241\nFree buffers       522963\nDatabase pages     1278\nOld database pages 0\nModified db pages  0\nPending reads      0\nPending writes: LRU 0, flush list 0, single page 0\nPages made young 0, not young 0\n0.00 youngs/s, 0.00 non-youngs/s\nPages read 1135, created 143, written 184\n1.29 reads/s, 0.00 creates/s, 0.00 writes/s\nBuffer pool hit rate 998 / 1000, young-making rate 0 / 1000 not 0 / 1000\nPages read ahead 0.00/s, evicted without access 0.00/s, Random read ahead 0.00/s\nLRU len: 1278, unzip_LRU len: 0\nI/O sum[0]:cur[96], unzip sum[0]:cur[0]\n----------------------\nINDIVIDUAL BUFFER POOL INFO\n----------------------\n---BUFFER POOL 0\nBuffer pool size   131070\nFree buffers       130768\nDatabase pages     302\nOld database pages 0\nModified db pages  0\nPending reads      0\nPending writes: LRU 0, flush list 0, single page 0\nPages made young 0, not young 0\n0.00 youngs/s, 0.00 non-youngs/s\nPages read 295, created 7, written 25\n0.00 reads/s, 0.00 creates/s, 0.00 writes/s\nBuffer pool hit rate 1000 / 1000, young-making rate 0 / 1000 not 0 / 1000\nPages read ahead 0.00/s, evicted without access 0.00/s, Random read ahead 0.00/s\nLRU len: ",
+          "raw_excerpt": "\n=====================================\n2026-12-14 14:07:10 140195586864832 INNODB MONITOR OUTPUT\n=====================================\nPer second averages calculated from the last 27 seconds\n-----------------\nBACKGROUND THREAD\n-----------------\nsrv_master_thread loops: 7 srv_active, 0 srv_shutdown, 635 srv_idle\nsrv_master_thread log flush and writes: 0\n----------\nSEMAPHORES\n----------\nOS WAIT ARRAY INFO: reservation count 5\nOS WAIT ARRAY INFO: signal count 5\nRW-shared spins 0, rounds 0, OS waits 0\nRW-excl spins 0, rounds 0, OS waits 0\nRW-sx spins 0, rounds 0, OS waits 0\nSpin rounds per wait: 0.00 RW-shared, 0.00 RW-excl, 0.00 RW-sx\n------------\nTRANSACTIONS\n------------\nTrx id counter 2365\nPurge done for trx's n:o < 2363 undo n:o < 0 state: running but idle\nHistory list length 0\nLIST OF TRANSACTIONS FOR EACH SESSION:\n---TRANSACTION 421670986882264, not started\n0 lock struct(s), heap size 1128, 0 row lock(s)\n---TRANSACTION 421670986881456, not started\n0 lock struct(s), heap size 1128, 0 row lock(s)\n---TRANSACTION 421670986880648, not started\n0 lock struct(s), heap size 1128, 0 row lock(s)\n--------\nFILE I/O\n--------\nI/O thread 0 state: waiting for completed aio requests (insert buffer thread)\nI/O thread 1 state: waiting for completed aio requests (read thread)\nI/O thread 2 state: waiting for completed aio requests (read thread)\nI/O thread 3 state: waiting for completed aio requests (read thread)\nI/O thread 4 state: waiting for completed aio requests (read thread)\nI/O thread 5 state: waiting for completed aio requests (read thread)\nI/O thread 6 state: waiting for completed aio requests (read thread)\nI/O thread 7 state: waiting for completed aio requests (read thread)\nI/O thread 8 state: waiting for completed aio requests (read thread)\nI/O thread 9 state: waiting for completed aio requests (read thread)\nI/O thread 10 state: waiting for completed aio requests (read thread)\nI/O thread 11 state: waiting for completed aio requests (read thread)\nI/O thread 12 state: waiting for completed aio requests (read thread)\nI/O thread 13 state: waiting for completed aio requests (read thread)\nI/O thread 14 state: waiting for completed aio requests (read thread)\nI/O thread 15 state: waiting for completed aio requests (read thread)\nI/O thread 16 state: waiting for completed aio requests (read thread)\nI/O thread 17 state: waiting for completed aio requests (read thread)\nI/O thread 18 state: waiting for completed aio requests (read thread)\nI/O thread 19 state: waiting for completed aio requests (read thread)\nI/O thread 20 state: waiting for completed aio requests (read thread)\nI/O thread 21 state: waiting for completed aio requests (read thread)\nI/O thread 22 state: waiting for completed aio requests (read thread)\nI/O thread 23 state: waiting for completed aio requests (read thread)\nI/O thread 24 state: waiting for completed aio requests (read thread)\nI/O thread 25 state: waiting for completed aio requests (write thread)\nI/O thread 26 state: waiting for completed aio requests (write thread)\nI/O thread 27 state: waiting for completed aio requests (write thread)\nI/O thread 28 state: waiting for completed aio requests (write thread)\nPending normal aio reads: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] , aio writes: [0, 0, 0, 0] ,\n ibuf aio reads:\nPending flushes (fsync) log: 0; buffer pool: 0\n1188 OS file reads, 489 OS file writes, 172 OS fsyncs\n0.00 reads/s, 0 avg bytes/read, 0.00 writes/s, 0.00 fsyncs/s\n-------------------------------------\nINSERT BUFFER AND ADAPTIVE HASH INDEX\n-------------------------------------\nIbuf: size 1, free list len 0, seg size 2, 0 merges\nmerged operations:\n insert 0, delete mark 0, delete 0\ndiscarded operations:\n insert 0, delete mark 0, delete 0\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\nHash table size 2212699, node heap has 0 buffer(s)\n0.00 hash searches/s, 36.22 non-hash searches/s\n---\nLOG\n---\nLog capacity                 2147483648\nLog capacity used            2147483648\nLog sequence number          19964999\nLog buffer assigned up to    19964999\nLog buffer completed up to   19964999\nLog written up to            19964999\nLog flushed up to            19964999\nAdded dirty pages up to      19964999\nPages flushed up to          19964999\nLast checkpoint at           19964999\nLog minimum file id is       0\nLog maximum file id is       0\n93 log i/o's done, 0.00 log i/o's/second\n----------------------\nBUFFER POOL AND MEMORY\n----------------------\nTotal large memory allocated 0\nDictionary memory allocated 551587\nBuffer pool size   524241\nFree buffers       522921\nDatabase pages     1320\nOld database pages 0\nModified db pages  0\nPending reads      0\nPending writes: LRU 0, flush list 0, single page 0\nPages made young 0, not young 0\n0.00 youngs/s, 0.00 non-youngs/s\nPages read 1152, created 168, written 333\n0.00 reads/s, 0.00 creates/s, 0.00 writes/s\nBuffer pool hit rate 1000 / 1000, young-making rate 0 / 1000 not 0 / 1000\nPages read ahead 0.00/s, evicted without access 0.00/s, Random read ahead 0.00/s\nLRU len: 1320, unzip_LRU len: 0\nI/O sum[0]:cur[0], unzip sum[0]:cur[0]\n----------------------\nINDIVIDUAL BUFFER POOL INFO\n----------------------\n---BUFFER POOL 0\nBuffer pool size   131070\nFree buffers       130753\nDatabase pages     317\nOld database pages 0\nModified db pages  0\nPending reads      0\nPending writes: LRU 0, flush list 0, single page 0\nPages made young 0, not young 0\n0.00 youngs/s, 0.00 non-youngs/s\nPages read 298, created 19, written 83\n0.00 reads/s, 0.00 creates/s, 0.00 writes/s\nBuffer pool hit rate 1000 / 1000, young-making rate 0 / 1000 not 0 / 1000\nPages read ahead 0.00/s, evicted without access 0.00/s, Random read ahead 0.00/s\nLRU len: 31",
           "metrics": {
             "qps": {
               "from": "Questions",
@@ -6818,7 +7366,7 @@
       "method": "monitor_replication",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=monitor_replication",
       "http": 200,
-      "elapsed_ms": 60,
+      "elapsed_ms": 64,
       "ok": true,
       "status": true,
       "message": "",
@@ -6843,7 +7391,7 @@
       "method": "logs_files",
       "url": "http://127.0.0.1:2233/plugin?action=a&name=sql_manager&s=logs_files",
       "http": 200,
-      "elapsed_ms": 10,
+      "elapsed_ms": 14,
       "ok": true,
       "status": true,
       "message": "",
@@ -6851,7 +7399,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 633,
+      "response_size_bytes": 635,
       "response": {
         "status": true,
         "msg": "",
@@ -6868,8 +7416,8 @@
               "kind": "slow",
               "path": "/www/server/mysql_mgr/data/8.4.13/slow.log",
               "exists": true,
-              "size": 879,
-              "mtime": 1797227788
+              "size": 1085,
+              "mtime": 1797228130
             },
             {
               "kind": "general",
@@ -6895,7 +7443,7 @@
             },
             {
               "name": "binlog.000004",
-              "size": 158
+              "size": 1734
             }
           ]
         }
@@ -6974,7 +7522,7 @@
       "assertions": [],
       "error": null,
       "hint": null,
-      "response_size_bytes": 833,
+      "response_size_bytes": 836,
       "response": {
         "status": true,
         "msg": "",
@@ -6995,7 +7543,7 @@
             {
               "label": "datadir",
               "path": "/www/server/mysql_mgr/data/8.4.13",
-              "size": 2264104022
+              "size": 2264105804
             },
             {
               "label": "rundir",
@@ -7008,15 +7556,15 @@
               "size": 433
             }
           ],
-          "total_size": 3837107181,
+          "total_size": 3837108963,
           "protect": [
             {
               "name": "备份目录",
-              "size": 23324
+              "size": 2029363
             },
             {
               "name": "配置快照",
-              "size": 3387
+              "size": 10389
             }
           ]
         }

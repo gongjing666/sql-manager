@@ -422,9 +422,33 @@ function discoverTabsInPage(rootSelector) {
     seen.add(key);
     const tag = 't' + tabs.length;
     el.setAttribute('data-sm-e2e-tab', tag);
-    tabs.push({ tag, id, label, key });
+    tabs.push({ tag, id, label, key, index: tabs.length, selector: kind });
+  }
+  // 页面重渲染会丢掉注入的 data-sm-e2e-tab，把定位信息存到 window 上供后续重解析
+  window.__SM_E2E_TABS__ = {};
+  for (const item of tabs) {
+    window.__SM_E2E_TABS__[item.tag] = { id: item.id, index: item.index, selector: item.selector };
   }
   return { ok: true, tabs, kind, rootTextLen: (root.innerText || '').length };
+}
+
+function ensureTabTag(input) {
+  const rootSelector = input[0];
+  const tag = input[1];
+  const root = document.querySelector(rootSelector);
+  if (!root) return false;
+  if (root.querySelector('[data-sm-e2e-tab="' + tag + '"]')) return true;
+  const meta = (window.__SM_E2E_TABS__ || {})[tag];
+  if (!meta) return false;
+  const vis = (el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  const list = Array.from(root.querySelectorAll(meta.selector || '[data-tab]')).filter(vis);
+  const target = list.find((el) => (el.getAttribute('data-tab') || '') === meta.id) || list[meta.index];
+  if (!target) return false;
+  target.setAttribute('data-sm-e2e-tab', tag);
+  return true;
 }
 
 function measureContentInPage(input) {
@@ -432,7 +456,11 @@ function measureContentInPage(input) {
   const tag = input[1];
   const root = document.querySelector(rootSelector);
   if (!root) return { ok: false, reason: '未找到根节点 ' + rootSelector, contentLen: 0 };
-  const tabEl = root.querySelector('[data-sm-e2e-tab="' + tag + '"]');
+  let tabEl = root.querySelector('[data-sm-e2e-tab="' + tag + '"]');
+  if (!tabEl && typeof ensureTabTag === 'function') {
+    ensureTabTag([rootSelector, tag]);
+    tabEl = root.querySelector('[data-sm-e2e-tab="' + tag + '"]');
+  }
   const visible = (el) => {
     if (!el) return false;
     const rect = el.getBoundingClientRect();
@@ -684,7 +712,9 @@ async function traverseTabs(context) {
           ' 内未匹配到 [data-tab]/[role=tab]/nav 控件；现有页签：' + available);
       }
       const isFirst = index === 0;
+      await frame.evaluate(ensureTabTag, [opts.root, tab.tag]).catch(() => {});
       const before = await frame.evaluate(measureContentInPage, [opts.root, tab.tag]);
+      await frame.evaluate(ensureTabTag, [opts.root, tab.tag]).catch(() => {});
       await frame.locator(selector).first().click({ force: true, timeout: Math.min(opts.timeout, 10000) });
       const after = await waitForContent({
         frame,

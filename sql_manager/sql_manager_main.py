@@ -46,6 +46,8 @@ class SmBase(object):
         core.ensure_dirs()
         self._meta_cache = {}
         self._meta_ttl = 120
+        self._count_cache = {}
+        self._count_ttl = 60
         self.data = os.path.join(_HERE, 'data')
 
     # ---- 信封 ----
@@ -158,6 +160,26 @@ class SmBase(object):
             return 0
 
     # ---- 版本行（供列表复用）----
+    def _instance_counts(self, ver, running):
+        """概览用的库数/用户数，60 秒缓存，避免每次刷新都打两条 SQL。"""
+        if not running:
+            return 0, 0
+        cached = self._count_cache.get(ver)
+        if cached and time.time() - cached[0] < self._count_ttl:
+            return cached[1], cached[2]
+        dbs = users = 0
+        try:
+            rows, _ = core.db_query(ver, "SELECT COUNT(*) AS c FROM information_schema.SCHEMATA "
+                                         "WHERE SCHEMA_NAME NOT IN ('mysql','information_schema',"
+                                         "'performance_schema','sys')", timeout=3)
+            dbs = int((rows[0] or {}).get('c') or 0) if rows else 0
+            rows, _ = core.db_query(ver, "SELECT COUNT(*) AS c FROM mysql.user", timeout=3)
+            users = int((rows[0] or {}).get('c') or 0) if rows else 0
+        except Exception:
+            pass
+        self._count_cache[ver] = (time.time(), dbs, users)
+        return dbs, users
+
     def _version_row(self, rec):
         ver = rec.get('v') or ''
         meta = self._version_meta(ver)
@@ -169,6 +191,7 @@ class SmBase(object):
             size = core.dir_size(rec['datadir'], 20000)
         except Exception:
             size = 0
+        dbs, users = self._instance_counts(ver, state['running'])
         return {
             'v': ver,
             'series': series,
@@ -186,13 +209,15 @@ class SmBase(object):
             'size': size,
             'lts': bool(sdata.get('lts')),
             'eol': sdata.get('eol') or '',
+            # is_eol 才是「已停服」的判据；eol 只是计划日期（8.4 的 eol=2032-04-30 不应显示 EOL 徽标）
+            'is_eol': (sdata.get('policy') == 'eol'),
             'policy': sdata.get('policy') or '',
             'origin': rec.get('origin') or 'binary',
             'incomplete': rec.get('origin') == 'installing',
             'started_at': rec.get('installed_at') or 0,
             'uptime': self._uptime(ver) if state['running'] else 0,
-            'dbs': rec.get('db_count') or 0,
-            'users': rec.get('user_count') or 0,
+            'dbs': dbs,
+            'users': users,
         }
 
     def _series_meta(self, series):
@@ -421,6 +446,18 @@ class sql_manager_main(SmBase, JobsMixin, LogsMixin, InstMixin, SvcMixin, Config
     def _observer_state(self):
         reg = self._reg()
         enabled = bool((reg.get('observer') or {}).get('enabled', True))
+        last_sample = 0
+        if os.path.isfile(core.OBSERVER_DB):
+            try:
+                import sqlite3
+                con = sqlite3.connect('file:%s?mode=ro' % core.OBSERVER_DB, uri=True, timeout=2)
+                try:
+                    row = con.execute('SELECT MAX(ts) FROM samples').fetchone()
+                    last_sample = int(row[0] or 0) if row else 0
+                finally:
+                    con.close()
+            except Exception:
+                last_sample = 0
         pid = 0
         try:
             with open(core.OBSERVER_PID, 'r') as f:
@@ -429,7 +466,7 @@ class sql_manager_main(SmBase, JobsMixin, LogsMixin, InstMixin, SvcMixin, Config
             pid = 0
         db_file = core.OBSERVER_DB
         return {'enabled': enabled, 'running': core.pid_alive(pid), 'pid': pid,
-                'db': db_file,
+                'last_sample': last_sample, 'db': db_file,
                 'db_size': os.path.getsize(db_file) if os.path.isfile(db_file) else 0,
                 'interval': 5, 'retention_days': 7}
 

@@ -81,9 +81,87 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/api-check.mjs \
 | 单请求耗时 | 8–96 ms（`version_detail` 96ms 最慢，仍远低于面板超时） |
 | 证据文件 | [`docs/assets/api-check.json`](assets/api-check.json) |
 
-## 3. 无头浏览器
+## 3. 无头浏览器（真实面板）
 
-（待前端 `index.html` 生成后补：真实面板 9 页签 + mock 9 页签截图与断言结果）
+```bash
+/www/server/panel/pyenv/bin/python3 scripts/dev/panel-session.py --check   # 会话 + API 探测
+cd /root/DSH/BT/SQL Manager && NODE_PATH=/root/dsh-browser-tools/node_modules \
+  node scripts/dev/e2e-panel.mjs --tabs
+```
+
+执行链路：打开面板首页 → 软件商店点击「数据库管理器」卡片 → 面板把 `index.html` 注入 `/software` 的 DOM
+（不是 iframe src）→ 在注入文档中定位 `#sm-root` → 依次点击 9 个 `[data-tab]` 页签并断言内容非空。
+
+| 页签 | 结果 | 内容长度 | 耗时 ms | 截图 |
+|---|---|---|---|---|
+| overview 概览 | ✅ | 647 | 698 | `panel-overview.png` |
+| install 安装 | ✅ | 1397 | 720 | `panel-install.png` |
+| service 服务 | ✅ | 5165 | 712 | `panel-service.png` |
+| database 数据库 | ✅ | 589 | 661 | `panel-database.png` |
+| user 用户 | ✅ | 784 | 737 | `panel-user.png` |
+| backup 备份 | ✅ | 447 | 693 | `panel-backup.png` |
+| config 配置 | ✅ | 1944 | 749 | `panel-config.png` |
+| monitor 监控 | ✅ | 1129 | 702 | `panel-monitor.png` |
+| logs 日志 | ✅ | 5058 | 694 | `panel-logs.png` |
+
+**汇总：9/9 通过；pageerror 0；console error 0；退出码 0。**
+页面构建信息：`{"version":"1.0.0","hash":"5bf398db3f8f","metaVersion":"1.0.0"}`。
+
+真实数据核对（概览页）：健康分 90/100，告警「缓冲池命中率偏低（96.48%）→ 考虑增大 innodb_buffer_pool_size」
+与后端 `get_overview` 返回一致；实例卡显示 端口 3306、库 3、用户 9、数据目录 2.11 GB 均来自真实实例。
+
+### 3.1 前端 mock 模式（离线演示）
+
+`?mock=1` 用内置演示数据渲染全部 9 页签，用于无后端环境的截图与评审：
+
+```bash
+NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --mock --tabs
+```
+
+截图见 `docs/assets/mock-*.png`。
+
+## 3.1 备份 / 恢复补充验证
+
+| 项 | 结果 |
+|---|---|
+| 逻辑备份（全库） | `8.4.13-20261214-134839-2db.sql.gz`，3 表，sha256 `9de5a061…`，`gzip -t` 通过 |
+| 逻辑备份（单库） | `8.4.13-20261214-134839-1db.sql.gz`，2 表，sha256 `6941fc49…` |
+| 物理备份 | `8.4.13-20261214-140043-physical.tar.gz`，1.9 MB，1.9 秒（FTWRL 短锁窗口） |
+| 恢复（跨库改名） | 单库备份 → 新库 `app_db_restored`，`orders` 500 行，`mysql` 客户端流式导入 |
+| 备份校验 | `backup_verify` 复核 sha256 + gzip 完整性，写入 `.json` 元信息 `verified=true` |
+| 保留策略 | 按 `keep` 份数自动清理，删除记录写入任务日志 |
+| 计划备份 | `backup_schedule` 写 `/etc/cron.d/sql_manager_8_4_13`，含引号路径，`next_run` 计算正确 |
+
+## 3.2 面板「导入插件」真实链路
+
+面板安装第三方插件是两步，脚本 `scripts/dev/import-plugin.sh` 按真实流程调用：
+
+```text
+1) POST /plugin?action=update_zip  (multipart 上传 zip)
+   -> 面板解压到 /www/server/panel/temp/sql_manager，返回 {name, versions, tmp_path, size}
+2) POST /plugin?action=input_zip   (tmp_path=..., plugin_name=sql_manager)
+   -> cp 到 /www/server/panel/plugin/sql_manager
+   -> chmod -R 600、set_pyenv、执行 bash install.sh install
+   -> 复制 icon.png/icon.svg 到 BTPanel/static/img/soft_ico/ico-sql_manager.*
+```
+
+实测输出（占位前端阶段已跑通，正式包同流程）：
+
+```text
+==> 1/2 上传 sql_manager-import-test2.zip
+    tmp_path=/www/server/panel/temp/sql_manager name=sql_manager
+==> 2/2 安装（复制到 plugin/ 并执行 install.sh）
+== 初始化 sql_manager ==
+图标已同步：ico-sql_manager.png / ico-sql_manager.svg（两处静态目录）
+==> 图标 ico-sql_manager.png 5528 字节 / .svg 1528 字节
+```
+
+导入后 `POST /plugin?action=getConfigHtml&name=sql_manager` 返回 HTTP 200 且内容为插件 `index.html`。
+软件商店列表（`getPluginList`）第 3 页出现：
+
+```json
+{"name":"sql_manager","title":"数据库管理器","versions":[{"version":"1.0.0","status":true}],"id":0,"pid":1035}
+```
 
 ## 4. 真实环境暴露并修复的缺陷（附根因）
 
@@ -98,6 +176,21 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/api-check.mjs \
 | 7 | 配置保存后实例起不来 | `os.replace` 写 my.cnf 后属主变回 root | 保存/回滚统一 `_own_for_mysql()` 修属主 |
 | 8 | 采集器 systemd 单元反复失败 | 开发目录路径含空格，systemd 拆词 | 生成无空格包装脚本 `/usr/local/bin/sm-observer`，单元只引用它 |
 | 9 | 重启后立刻查询全 0 | systemd `start` 返回时 mysqld 尚未 ready | `service_action` 启动后轮询 `db_ping` 直到就绪或超时，并返回 `ready` |
+
+## 6. 文档与代码一致性自检
+
+脚本比对 `docs/API.md` 声明的方法与后端主类实际公开方法：
+
+```text
+API.md 声明方法: 66（另 5 个是表格里的字段名，非方法）
+后端公开方法 : 67
+文档有但代码没有: []
+代码有但文档没写: []
+签名不符合面板约定（需 def m(self, args=None)）: []
+```
+
+`btsm` CLI 8 个子命令（versions / status / backup list / config diagnose / db list / monitor / logs / jobs）
+在真实实例上均返回正常数据。
 
 ## 5. 复现命令
 

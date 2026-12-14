@@ -302,6 +302,8 @@ https://cdn.mysql.com/archives/mysql-<SERIES>/mysql-<VERSION>-linux-glibc<GLIBC>
 
 ## 8. 参考来源（均为可点击链接）
 
+以下为正文引用标签的 Markdown 链接定义（reference links），正文中的 `[标签]` 会渲染为可点击链接。
+
 [LSP]: https://www.oracle.com/us/support/library/lifetime-support-technology-069183.pdf "Oracle Lifetime Support Policy（PDF，MySQL 8.0/8.4/9.7 行）"
 [EOL-API]: https://endoflife.date/api/mysql.json "endoflife.date MySQL 数据"
 [RN-8.0.34]: https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-34.html "Changes in MySQL 8.0.34 (2023-07-18)"

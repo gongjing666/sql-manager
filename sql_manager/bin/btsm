@@ -20,6 +20,14 @@ import os
 import sys
 import json
 
+# 面板 pyenv 自带 pymysql；若被系统 python3 调用，自动切到面板解释器（BT 插件惯例）。
+_PANEL_PY = '/www/server/panel/pyenv/bin/python3'
+if (os.path.realpath(sys.executable) != os.path.realpath(_PANEL_PY)
+        and os.path.isfile(_PANEL_PY)
+        and not os.environ.get('SM_NO_REEXEC')):
+    os.environ['SM_NO_REEXEC'] = '1'
+    os.execv(_PANEL_PY, [_PANEL_PY, os.path.abspath(__file__)] + sys.argv[1:])
+
 HERE = os.path.dirname(os.path.abspath(os.path.realpath(__file__)))
 PLUGIN = os.path.dirname(HERE)
 sys.path.insert(0, PLUGIN)

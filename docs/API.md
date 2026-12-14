@@ -53,7 +53,8 @@
 | `job_state` | `job_id` | `job_id`, `state{status:'running'\|'done'\|'failed'\|'cancelled',phase,progress:0-100,message,error,pid,started_at,ended_at}`, `log_lines`, `tail:[]`(最后120行) |
 | `job_list` | `ver,kind,status`(均可选) | `jobs:[{job_id,kind,ver,status,created_at,title,progress,phase}]` |
 | `job_log` | `job_id,offset` | `next`, `lines:[]` |
-| `job_cancel` | `job_id` | `cancelled` |
+| `job_cancel` | `job_id` | `cancelled`, `killed` |
+| `jobs_summary` | - | `total`, `running`, `failed`, `running_jobs:[{job_id,title,progress,phase}]` |
 
 `kind` ∈ `install` / `build` / `backup` / `restore` / `uninstall`。
 
@@ -140,7 +141,12 @@
 | `logs_tail` | `ver,kind,lines` | `path`,`lines:[]`,`truncated` |
 | `logs_errors` | `ver` | `error_log:[]`,`slow_log:[]`,`count` |
 
-## 11. 前端页签 → 首屏请求
+## 11. 方法清单核对
+
+后端公开方法 67 个（`ping` … `jobs_summary`），与本文表格一一对应；
+可用 `python3 - <<'PY'` 形式的自检脚本比对（见 `docs/VERIFICATION.md` 第 6 节）。
+
+## 12. 前端页签 → 首屏请求
 
 | 页签 | 首屏并行请求 |
 |---|---|
@@ -154,7 +160,7 @@
 | 监控 | `monitor_snapshot`, `monitor_status`, `monitor_innodb` |
 | 日志 | `logs_files`, `logs_tail` |
 
-## 12. 前端约定
+## 13. 前端约定
 
 - 根节点 `#sm-root`（**不是** `#pm-root`），所有 CSS 以 `#sm-root` 作用域限定，避免污染面板页面。
 - 插件页面被注入面板 `/software` 文档（非 iframe），脚本可能先于 DOM 挂载执行；不得在 `body` 另建根节点。

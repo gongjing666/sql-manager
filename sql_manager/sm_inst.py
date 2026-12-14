@@ -125,10 +125,22 @@ class InstMixin(object):
                 'lts': bool(patch.get('lts')),
                 'recommended': patch.get('patch') == DEFAULT_PATCH,
             })
+        probed = core.read_json(os.path.join(core.DB_DIR, 'releases_latest.json'), {}) or {}
+        probed_latest = {k: (v or {}).get('patch') for k, v in (probed.get('latest') or {}).items()}
         out = []
         for series, item in grouped.items():
             item['patches'].sort(key=lambda x: core.ver_tuple(x['patch']), reverse=True)
             item['installed'] = core.installed_version()
+            # 以「已探测到的最大补丁」为准修正最新版本（缓存/内置数据可能落后于官方）
+            if item['patches']:
+                best = item['patches'][0]['patch']
+                if core.ver_tuple(best) > core.ver_tuple(item.get('latest') or ''):
+                    item['latest'] = best
+                    item['latest_binary'] = best
+                    item['latest_source'] = 'official-probe'
+            if probed_latest.get(series):
+                item['latest_source'] = 'official-probe'
+            item['latest_checked_at'] = probed.get('checked_at') or 0
             out.append(item)
         out.sort(key=lambda x: (not x['recommended'], core.ver_tuple(x['series'])), reverse=False)
         tarball = (series_meta.get('tarball') or {})
@@ -143,6 +155,41 @@ class InstMixin(object):
                                      'signature_url_template': tarball.get('signature_url_template'),
                                      'gpg_key_url': tarball.get('gpg_key_url'),
                                      'verify': tarball.get('verify')}})
+
+    def releases_latest(self, args=None):
+        """安装页打开时调用：返回官方最新版本（带 6 小时 TTL）。
+
+        缓存新鲜则直接返回；过期则启动后台刷新任务（不阻塞请求），
+        前端收到 refreshing=true 后可轮询 job 或稍后重新拉 releases()。
+        """
+        ttl = int(self._arg(args, 'ttl', '') or 6 * 3600)
+        path = os.path.join(core.DB_DIR, 'releases_latest.json')
+        data = core.read_json(path, None)
+        now = int(time.time())
+        checked = int((data or {}).get('checked_at') or 0)
+        fresh = bool(data) and (now - checked) < ttl
+        refreshing = False
+        job_id = ''
+        if not fresh:
+            for item in core.list_jobs():
+                if item.get('kind') == 'releases' and item.get('status') == 'running':
+                    st = item.get('state') or {}
+                    if core.pid_alive(int(st.get('pid') or 0), st.get('pid_start') or 0):
+                        refreshing = True
+                        job_id = item['job_id']
+                        break
+            if not refreshing:
+                try:
+                    job_id = core.new_job('releases', '获取官方最新版本', {},
+                                          scope={'ver': ''}, script='sm_releases.py')
+                    refreshing = True
+                except Exception:
+                    refreshing = False
+        return self._ok({'latest': (data or {}).get('latest') or {},
+                         'checked_at': checked, 'fresh': fresh,
+                         'refreshing': refreshing, 'job_id': job_id,
+                         'ttl': ttl,
+                         'source': (data or {}).get('source') or ''})
 
     def releases_refresh(self, args=None):
         bad = self._require_admin()

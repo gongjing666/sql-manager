@@ -88,7 +88,7 @@ AUDIT_LOG = os.path.join(LOG_DIR, 'audit.jsonl')
 
 PY = '/www/server/panel/pyenv/bin/python3'
 MYSQL_USER = 'mysql'
-PATCH_RE = re.compile(r'^\d{1,2}\.\d{1,2}\.\d{1,2}$')
+PATCH_RE = re.compile(r'^\d{1,2}\.\d{1,2}\.\d{1,2}(\.\d{1,2})?$')  # 兼容 9.7.4.1 这类热修复版本
 SERIES_RE = re.compile(r'^\d{1,2}\.(\d{1,2})$')
 JOB_RE = re.compile(r'^[a-z0-9][a-z0-9-]{2,63}$')
 IDENT_RE = re.compile(r'^[A-Za-z0-9_$][A-Za-z0-9_$.-]{0,63}$')

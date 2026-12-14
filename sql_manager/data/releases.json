@@ -6,6 +6,36 @@
   "note": "patches 里的 md5/size 均为官方 .md5 文件与 HEAD 实测值；插件每次下载仍会重新拉 .md5 比对，不依赖此缓存。",
   "patches": [
     {
+      "series": "26.10",
+      "patch": "26.10.0.1",
+      "date": "2026-11-07",
+      "lts": false,
+      "url": "https://cdn.mysql.com/Downloads/MySQL-26.10/mysql-26.10.0.1-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "caadc995bcffa7f9fa6da7606bbb046e",
+      "size": 1170632164,
+      "minimal": {
+        "url": "https://cdn.mysql.com/Downloads/MySQL-26.10/mysql-26.10.0.1-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "7f415002db6eb6dfcbb134346809c2ef",
+        "size": 88001476
+      },
+      "verified": true
+    },
+    {
+      "series": "26.10",
+      "patch": "26.10.0",
+      "date": "",
+      "lts": false,
+      "url": "https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "28f3047c93e0a43d471d008eb7a08851",
+      "size": 1170544760,
+      "minimal": {
+        "url": "https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "5849500707bcd9babfa55c91e5760b7b",
+        "size": 87568840
+      },
+      "verified": true
+    },
+    {
       "series": "8.0",
       "patch": "8.0.46",
       "date": "2026-04-21",
@@ -48,6 +78,21 @@
         "url": "https://cdn.mysql.com/archives/mysql-8.0/mysql-8.0.43-linux-glibc2.17-x86_64-minimal.tar.xz",
         "md5": "4e637786807ea06006cf7a600f897b45",
         "size": 61135184
+      },
+      "verified": true
+    },
+    {
+      "series": "8.4",
+      "patch": "8.4.13.1",
+      "date": "2026-11-10",
+      "lts": true,
+      "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "7387777c64717921ca9bf7639cdc974c",
+      "size": 834301444,
+      "minimal": {
+        "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "3cddbb125559af4e109c3203cc9e549c",
+        "size": 79749324
       },
       "verified": true
     },
@@ -113,6 +158,21 @@
     },
     {
       "series": "9.7",
+      "patch": "9.7.4.1",
+      "date": "2026-11-11",
+      "lts": true,
+      "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1-linux-glibc2.28-x86_64.tar.xz",
+      "md5": "967ce426d6a51ae313fa39537815d1bd",
+      "size": 988317232,
+      "minimal": {
+        "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1-linux-glibc2.28-x86_64-minimal.tar.xz",
+        "md5": "a5020c3c31b373c1415d46149501fed8",
+        "size": 88164584
+      },
+      "verified": true
+    },
+    {
+      "series": "9.7",
       "patch": "9.7.4",
       "date": "",
       "lts": true,
@@ -153,21 +213,6 @@
         "url": "https://cdn.mysql.com/archives/mysql-9.7/mysql-9.7.1-linux-glibc2.28-x86_64-minimal.tar.xz",
         "md5": "cdd5bc9735c87bdfa3019b7ba2c25c47",
         "size": 83047712
-      },
-      "verified": true
-    },
-    {
-      "series": "26.10",
-      "patch": "26.10.0",
-      "date": "",
-      "lts": false,
-      "url": "https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64.tar.xz",
-      "md5": "28f3047c93e0a43d471d008eb7a08851",
-      "size": 1170544760,
-      "minimal": {
-        "url": "https://cdn.mysql.com/archives/mysql-26.10/mysql-26.10.0-linux-glibc2.28-x86_64-minimal.tar.xz",
-        "md5": "5849500707bcd9babfa55c91e5760b7b",
-        "size": 87568840
       },
       "verified": true
     }

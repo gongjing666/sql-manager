@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="sm-version" content="1.1.10">
+<meta name="sm-version" content="1.2.0">
 <meta name="color-scheme" content="light dark">
 <title>数据库管理器</title>
 <style>
@@ -809,6 +809,11 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-target-main { flex: 1; min-width: 0; }
 #sm-root .sm-target-name { display: flex; align-items: center; gap: var(--sm-s2); flex-wrap: wrap; font-size: var(--sm-fs-lg); font-weight: 650; }
 #sm-root .sm-target-meta { font-size: var(--sm-fs-xs); color: var(--sm-text-3); margin-top: 2px; line-height: 1.55; }
+#sm-root .sm-inst-official { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 10.5px; line-height: 1.4; color: var(--sm-text-3); }
+#sm-root .sm-inst-official::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+#sm-root .sm-inst-official.ok { color: var(--sm-green-dark); }
+#sm-root .sm-inst-official.loading { color: var(--sm-amber); }
+#sm-root .sm-inst-official.warn { color: var(--sm-text-3); }
 #sm-root .sm-inst-series-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sm-s2); }
 #sm-root .sm-inst-series { appearance: none; -webkit-appearance: none; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 9px 10px; border: 1px solid var(--sm-line); border-radius: var(--sm-r-sm); background: var(--sm-bg-2); color: var(--sm-text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--sm-dur) var(--sm-ease), background var(--sm-dur) var(--sm-ease), box-shadow var(--sm-dur) var(--sm-ease); }
 #sm-root .sm-inst-series:hover { border-color: var(--sm-green); }
@@ -1138,7 +1143,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
   </div>
 </div>
 <script>
-window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026-12-14T10:51:52.367Z"};
+window.__SM_BUILD__ = {"version":"1.2.0","hash":"8a92460fe5d8","built_at":"2026-12-14T11:16:57.480Z"};
 </script>
 <script>
 /*!
@@ -1684,6 +1689,8 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
   var MOCK = /[?&]mock=1/.test(location.search);
   // ?mock=1&fresh=1：演示「尚未安装」的单实例向导（装完自动切换为实例管理页）
   var FRESH = MOCK && /[?&]fresh=1/.test(location.search);
+  // ?mock=1&fresh=1&official=fresh|refreshing|fail：模拟官方最新版本探测
+  var OFFICIAL_MODE = MOCK ? ((/[?&]official=([a-z]+)/.exec(location.search) || [])[1] || 'fresh') : 'fresh';
   var AUTH_ERROR = /认证失败|CSRF|csrf|登录.{0,6}过期|请重新登录/;
 
   var TABS = [
@@ -1710,6 +1717,7 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
       series: '8.4', patch: '8.4.13', method: 'binary',
       check: null, checkError: null, checking: false, checkSeq: 0,
       jobId: '', job: null, jobTail: [], jobTimer: 0,
+      official: { started: false, status: 'idle', checkedAt: 0, latest: null, attempts: 0, timer: 0, startedAt: 0 },
       form: { root_password: '' }
     },
     user: { search: '', grants: null, grantsFor: null },
@@ -3055,6 +3063,24 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
     H.releases = function () {
       var r = getM().releases;
       return { series: clone(r.series), fetched_at: r.fetched_at, cached: true, source: r.source };
+    };
+    var officialCalls = 0;
+    H.releases_latest = function () {
+      officialCalls += 1;
+      if (OFFICIAL_MODE === 'fail') throw new Error('官方数据源暂不可用');
+      if (OFFICIAL_MODE === 'refreshing' && officialCalls === 1) {
+        return { latest: {}, checked_at: 0, fresh: false, refreshing: true, job_id: 'releases-mock-refresh', ttl: 21600 };
+      }
+      return {
+        latest: {
+          '9.7': { patch: '9.7.4.1', size: 988317232, md5: '967ce426b3d0f4b3e2f6a7c8d9e0f1a2', date: '2026-11-11' }
+        },
+        checked_at: now(),
+        fresh: true,
+        refreshing: false,
+        job_id: '',
+        ttl: 21600
+      };
     };
     H.releases_refresh = function () {
       var r = getM().releases;
@@ -5228,6 +5254,17 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
     for (var i = 0; i < patches.length; i++) if (patches[i].patch === patch) return patches[i];
     return null;
   }
+  function normalizeLatestFromPatches() {
+    // 内置数据可能落后于补丁列表：以该线最高补丁修正「最新」显示（默认选中项仍保持不变）
+    releaseList().forEach(function (rel) {
+      var best = rel.latest;
+      (rel.patches || []).forEach(function (item) { if (compareVersions(item.patch, best) > 0) best = item.patch; });
+      if (best && compareVersions(best, rel.latest) > 0) {
+        rel.latest = best;
+        rel.latest_binary = best;
+      }
+    });
+  }
   function ensureInstallTarget() {
     if (!releaseList().length) return;
     if (!releaseSeries(state.install.series)) state.install.series = recommendedSeriesId();
@@ -5262,6 +5299,136 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
       socket: '/tmp/mysql.sock', port: 3306,
       cnf: '/etc/my.cnf', initd: '/etc/init.d/mysqld'
     };
+  }
+
+  function compareVersions(a, b) {
+    var aa = String(a || '').split('.');
+    var bb = String(b || '').split('.');
+    var len = Math.max(aa.length, bb.length);
+    for (var i = 0; i < len; i++) {
+      var an = Number(aa[i] || 0);
+      var bn = Number(bb[i] || 0);
+      if (an !== bn) return an - bn;
+    }
+    return 0;
+  }
+  function applyOfficialLatest(latest) {
+    if (!latest) return;
+    var releases = installData().releases;
+    if (!releases || !releases.series) return;
+    Object.keys(latest).forEach(function (seriesId) {
+      var info = latest[seriesId];
+      if (!info || !info.patch) return;
+      var rel = null;
+      releases.series.forEach(function (item) { if (item.series === seriesId) rel = item; });
+      if (!rel) return;
+      rel.patches = rel.patches || [];
+      rel.patches.forEach(function (item) { item.official = false; });
+      var patchItem = null;
+      rel.patches.forEach(function (item) { if (item.patch === info.patch) patchItem = item; });
+      if (!patchItem) {
+        patchItem = { patch: info.patch, date: info.date || '', size: Number(info.size) || 0, md5: info.md5 || '', url: '', official: true };
+        rel.patches.push(patchItem);
+      } else {
+        if (!patchItem.date && info.date) patchItem.date = info.date;
+        if (!patchItem.size && info.size) patchItem.size = Number(info.size) || 0;
+        if (!patchItem.md5 && info.md5) patchItem.md5 = info.md5;
+        patchItem.official = true;
+      }
+      rel.officialLatest = info.patch;
+      var newest = rel.latest;
+      rel.patches.forEach(function (item) { if (compareVersions(item.patch, newest) > 0) newest = item.patch; });
+      rel.latest = newest;
+      rel.patches.sort(function (a, b) { return compareVersions(b.patch, a.patch); });
+    });
+  }
+  function officialClock(checkedAt) {
+    var n = Number(checkedAt) || 0;
+    if (!n) return '--:--';
+    if (n < 1000000000000) n *= 1000;
+    var d = new Date(n);
+    var p = function (v) { return (v < 10 ? '0' : '') + v; };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function officialStatusHTML() {
+    var off = state.install.official || {};
+    if (off.status === 'ready') return '<div class="sm-inst-official ok">官方数据：已同步（' + esc(officialClock(off.checkedAt)) + '）</div>';
+    if (off.status === 'loading') return '<div class="sm-inst-official loading">正在获取官方最新版本…</div>';
+    if (off.status === 'unavailable') return '<div class="sm-inst-official warn">官方数据暂不可用，显示内置版本</div>';
+    return '';
+  }
+  function scheduleOfficialRetry(off) {
+    if (off.timer) return;
+    var elapsed = off.startedAt ? (Date.now() - off.startedAt) : 0;
+    if (off.attempts >= 6 || elapsed >= 30000) {
+      off.status = 'unavailable';
+      if (state.tab === 'install') renderTab();
+      return;
+    }
+    off.timer = setTimeout(function () {
+      off.timer = 0;
+      if (off.status === 'ready') return;
+      fetchOfficialLatest();
+    }, 4000);
+  }
+  function reloadReleasesForOfficial(off) {
+    api('releases').then(function (data) {
+      if (!data || !data.series) return;
+      state.data.install = state.data.install || {};
+      state.data.install.releases = data;
+      normalizeLatestFromPatches();
+      applyOfficialLatest(off.latest);
+      ensureInstallTarget();
+      if (state.tab === 'install') renderTab();
+    }).catch(function () {});
+  }
+  function fetchOfficialLatest() {
+    var off = state.install.official;
+    if (!off || !off.started) return;
+    off.attempts += 1;
+    api('releases_latest').then(function (data) {
+      data = data || {};
+      if (data.latest && data.fresh) {
+        off.latest = data.latest;
+        off.checkedAt = Number(data.checked_at) || Math.floor(Date.now() / 1000);
+        off.status = 'ready';
+        if (off.timer) { clearTimeout(off.timer); off.timer = 0; }
+        applyOfficialLatest(off.latest);
+        reloadReleasesForOfficial(off);
+        if (state.tab === 'install') renderTab();
+        return;
+      }
+      if (data.latest && !data.fresh && !data.refreshing) {
+        off.latest = data.latest;
+        off.checkedAt = Number(data.checked_at) || Math.floor(Date.now() / 1000);
+        off.status = 'ready';
+        applyOfficialLatest(off.latest);
+        reloadReleasesForOfficial(off);
+        if (state.tab === 'install') renderTab();
+        return;
+      }
+      if (data.refreshing) {
+        off.status = 'loading';
+        if (state.tab === 'install') renderTab();
+        scheduleOfficialRetry(off);
+        return;
+      }
+      off.status = 'unavailable';
+      if (state.tab === 'install') renderTab();
+    }).catch(function () {
+      off.status = 'unavailable';
+      if (off.timer) { clearTimeout(off.timer); off.timer = 0; }
+      if (state.tab === 'install') renderTab();
+    });
+  }
+  function ensureOfficialLatest() {
+    var off = state.install.official;
+    if (!off || off.started) return;
+    off.started = true;
+    off.status = 'loading';
+    off.startedAt = Date.now();
+    off.attempts = 0;
+    fetchOfficialLatest();
   }
 
   function stepperHTML() {
@@ -5300,10 +5467,10 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
     var patchDate = (patchMeta && patchMeta.date) || current.release_date || '--';
     var patchesHTML = patches.map(function (item) {
       return '<button type="button" class="sm-inst-patch' + (item.patch === patch ? ' active' : '') + '" data-act="installPatch" data-patch="' + esc(item.patch) + '">' +
-        '<span class="v">' + esc(item.patch) + (item.patch === current.latest ? ' <span class="sm-badge info">最新</span>' : '') + '</span>' +
+        '<span class="v">' + esc(item.patch) + (item.patch === current.officialLatest ? ' <span class="sm-badge info">官方最新</span>' : (item.patch === current.latest ? ' <span class="sm-badge muted">最新</span>' : '')) + '</span>' +
         '<span class="m">' + esc(item.date || '--') + ' · ' + fmtBytes(item.size) + '</span></button>';
     }).join('');
-    return '<div class="sm-inst-versions"><div class="sm-inst-series-grid">' + seriesHTML + '</div>' +
+    return officialStatusHTML() + '<div class="sm-inst-versions"><div class="sm-inst-series-grid">' + seriesHTML + '</div>' +
       '<div class="sm-inst-patch-head"><span class="sm-section-title">选择补丁</span><span class="sm-hint">' + esc(current.series) + ' 线 · 共 ' + patches.length + ' 个补丁，默认取最新</span></div>' +
       '<div class="sm-inst-patch-list">' + patchesHTML + '</div>' +
       '<div class="sm-inst-selected"><span class="sm-inst-selected-name">MySQL ' + esc(patch) + '</span>' + UI.pill(policy.label, policy.tone) +
@@ -5506,7 +5673,9 @@ window.__SM_BUILD__ = {"version":"1.1.10","hash":"5efa6d7ff191","built_at":"2026
         var methods = results[2].ok ? results[2].data.methods || [] : [];
         var jobs = results[3].ok ? results[3].data.jobs || [] : [];
         state.data.install = { versions: versions, releases: releases, methods: methods, jobs: jobs };
+        normalizeLatestFromPatches();
         ensureInstallTarget();
+        if (!installedInstance()) ensureOfficialLatest();
         syncVersionsFrom({ versions: versions, instance: versionData.instance || null, count: versionData.count });
         if (installedInstance()) {
           state.install.check = null;

@@ -800,6 +800,11 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-target-main { flex: 1; min-width: 0; }
 #sm-root .sm-target-name { display: flex; align-items: center; gap: var(--sm-s2); flex-wrap: wrap; font-size: var(--sm-fs-lg); font-weight: 650; }
 #sm-root .sm-target-meta { font-size: var(--sm-fs-xs); color: var(--sm-text-3); margin-top: 2px; line-height: 1.55; }
+#sm-root .sm-inst-official { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 10.5px; line-height: 1.4; color: var(--sm-text-3); }
+#sm-root .sm-inst-official::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+#sm-root .sm-inst-official.ok { color: var(--sm-green-dark); }
+#sm-root .sm-inst-official.loading { color: var(--sm-amber); }
+#sm-root .sm-inst-official.warn { color: var(--sm-text-3); }
 #sm-root .sm-inst-series-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sm-s2); }
 #sm-root .sm-inst-series { appearance: none; -webkit-appearance: none; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 9px 10px; border: 1px solid var(--sm-line); border-radius: var(--sm-r-sm); background: var(--sm-bg-2); color: var(--sm-text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--sm-dur) var(--sm-ease), background var(--sm-dur) var(--sm-ease), box-shadow var(--sm-dur) var(--sm-ease); }
 #sm-root .sm-inst-series:hover { border-color: var(--sm-green); }

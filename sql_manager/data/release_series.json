@@ -28,12 +28,12 @@
       "release_date": "2024-04-30",
       "eol": "2032-04-30",
       "support_end": "2029-04-30",
-      "latest": "8.4.13",
-      "latest_binary": "8.4.13",
+      "latest": "8.4.13.1",
+      "latest_binary": "8.4.13.1",
       "policy": "lts",
       "recommended": true,
       "note": "当前生产首选：生态兼容性最好（Django/WordPress/主流 ORM 均已适配），支持期到 2032。默认认证插件 caching_sha2_password，mysql_native_password 默认禁用。",
-      "latest_date": "2026-10-20"
+      "latest_date": "2026-11-10"
     },
     {
       "series": "9.7",
@@ -43,12 +43,12 @@
       "release_date": "2026-04-21",
       "eol": "2034-04-30",
       "support_end": "2031-04-30",
-      "latest": "9.7.4",
-      "latest_binary": "9.7.4",
+      "latest": "9.7.4.1",
+      "latest_binary": "9.7.4.1",
       "policy": "lts-new",
       "recommended": true,
       "note": "最新 LTS，支持期最长（2034）。mysql_native_password 已彻底移除，仅 caching_sha2_password / sha256_password；8.0 老应用升级前需先改认证方式。",
-      "latest_date": "2026-10-20"
+      "latest_date": "2026-11-11"
     },
     {
       "series": "26.10",
@@ -58,12 +58,12 @@
       "release_date": "2026-10-20",
       "eol": "2027-01-20",
       "support_end": "2026-10-20",
-      "latest": "26.10.0",
-      "latest_binary": "26.10.0",
+      "latest": "26.10.0.1",
+      "latest_binary": "26.10.0.1",
       "policy": "innovation",
       "recommended": false,
       "note": "采用「年份.月份」日历编号的第二个版本（首个是 2026-07 的 26.7，已随下个创新版发布而停止维护），非 LTS。适合验证新特性，不建议生产长期使用。",
-      "latest_date": "2026-10-20",
+      "latest_date": "2026-11-07",
       "released_after": "26.7"
     }
   ],

@@ -104,6 +104,18 @@
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
 
+### 1.9.10 官方最新版本自动获取与热修复版本（1.2.0）
+
+| 项 | 结果 |
+|---|---|
+| 官方最新（CDN 实测） | 8.0.46 / **8.4.13.1** / **9.7.4.1** / **26.10.0.1** |
+| 9.7.4.1 | HEAD 200 / 988,317,232 B / Last-Modified 2026-11-11 / md5 967ce426…；9.7.5、9.7.6 均 404 |
+| 8.4.13.1 | 834,301,444 B / 2026-11-10；26.10.0.1 1,170,632,164 B / 2026-11-07 |
+| 4 段版本号 | `PATCH_RE` 支持 `9.7.4.1`；`ver_tuple` 排序正确；install_check 全部 ok |
+| 自动获取 | 安装页发出 releases → releases_latest → releases，显示「官方数据：已同步（HH:MM）」 |
+| TTL 缓存 | `db/releases_latest.json` 记录 checked_at，6 小时内不重复探测 |
+| 回退 | 中止 releases_latest 后仍正常展示内置版本并可安装，pageerror 0 |
+
 ### 1.9.9 版本自由选择（1.1.9）
 
 | 项 | 结果 |
@@ -398,82 +410,3 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --
 | 4 | 监控页误报「采集器未运行」 | `monitor_status` 字段平铺，前端读 `observer.*` | 增加嵌套 `observer` 对象，保留顶层兼容 |
 | 5 | 备份页显示「0 B 可用」 | 前端读 `limits.free_bytes`，后端未返回 | `backup_policy.limits` 补 `free_bytes/total_bytes/backup_dir_bytes` |
 | 6 | 安装预检「可用内存」为空 | 前端读 `plan.memory.available`，后端给的是数字 | 改为 `{total, available}` |
-| 7 | 概览库数/用户数恒为 0 | `_version_row` 读注册表里从未写入的字段 | 对运行中实例实时统计（60 秒缓存） |
-| 8 | 8.4/9.7 显示 EOL、8.0 不显示 | 徽标按 `eol` 日期非空判断；`releases.series` 缺 `is_eol` | 新增 `is_eol` 布尔（versions 与 series 都有），前端只认 `is_eol` |
-
-## 4. 真实环境暴露并修复的缺陷（附根因）
-
-| # | 现象 | 根因 | 修复 |
-|---|---|---|---|
-| 1 | `mysqld: error while loading shared libraries: libaio.so.1` | Debian 13 的 t64 迁移只提供 `libaio.so.1t64` | 安装器 `ldd` 自检 + 自动补 `libaio.so.1` 兼容软链（ABI 未变），并写入 manifest |
-| 2 | mysqld 启动即退出：`Failed to open required defaults file` | my.cnf/运行目录在 `/www/server/sql_manager`（0700 root），`mysql` 用户不可达 | 每版本运行目录改为 `/www/server/mysql_mgr/run/<ver>`（mysql:mysql 0750），my.cnf chown mysql |
-| 3 | 面板中改子模块代码不生效 | 面板 `public.mod_reload()` 只重载插件主模块 | 主模块导入时主动 `importlib.reload` 全部 `sm_*` 兄弟模块 |
-| 4 | `CREATE USER 'x'@'%'` 报 `not enough arguments for format string` | pymysql 在空参数时仍对 SQL 做 `%` 格式化 | 空参数统一传 `None` |
-| 5 | `db_list` 返回「错误的响应」 | 查询结果含 `datetime`，面板 `jsonify` 无法序列化 | 查询层统一 `jsonable_row()` 转换 datetime/Decimal/bytes |
-| 6 | information_schema 查询 1064 | `tables` / `rows` 是 MySQL 保留字当别名 | 改用 `tbl_count` / `row_est`，再在 Python 侧映射回 API 字段 |
-| 7 | 配置保存后实例起不来 | `os.replace` 写 my.cnf 后属主变回 root | 保存/回滚统一 `_own_for_mysql()` 修属主 |
-| 8 | 采集器 systemd 单元反复失败 | 开发目录路径含空格，systemd 拆词 | 生成无空格包装脚本 `/usr/local/bin/sm-observer`，单元只引用它 |
-| 9 | 重启后立刻查询全 0 | systemd `start` 返回时 mysqld 尚未 ready | `service_action` 启动后轮询 `db_ping` 直到就绪或超时，并返回 `ready` |
-
-## 5.1 面板真实导入安装（发布包）
-
-用最终发布包走面板两步安装（与用户在软件商店点「导入插件」等价）：
-
-```text
-$ ./scripts/dev/import-plugin.sh --zip dist/sql_manager-1.0.0.zip
-==> 1/2 上传 sql_manager-1.0.0.zip
-    tmp_path=/www/server/panel/temp/sql_manager name=sql_manager
-==> 2/2 安装（复制到 plugin/ 并执行 install.sh）
-{"status": true, "msg": "安装成功!"}
-== 初始化 sql_manager ==
-图标已同步：ico-sql_manager.png / ico-sql_manager.svg（两处静态目录）
-==> 图标 ico-sql_manager.png 5528 字节 / .svg 1528 字节
-```
-
-导入后 `POST /plugin?action=getConfigHtml&name=sql_manager` 返回 382,415 字节 HTML，
-与仓库 `sql_manager/index.html` **md5 完全一致**，内含 `hash":"cee3e2a8441e"`。
-
-## 5.2 发布产物
-
-| 项 | 值 |
-|---|---|
-| 发布包 | `dist/sql_manager-1.0.0.zip`（296,641 字节，zip 顶层为 `sql_manager/`，43 个条目） |
-| 校验值 | `sha256 5542a0d67286f79a07368c791e900817cf6d2926f2a17badfbe15a7302c34d9b`（`sha256sum -c` 通过） |
-| GitHub 仓库 | <https://github.com/gongjing666/sql-manager>（4 个提交，`main` + tag `v1.0.0`） |
-| GitHub Release | <https://github.com/gongjing666/sql-manager/releases/tag/v1.0.0>（zip + .sha256 两个附件，可下载） |
-
-## 6. 文档与代码一致性自检
-
-脚本比对 `docs/API.md` 声明的方法与后端主类实际公开方法：
-
-```text
-API.md 声明方法: 66（另 5 个是表格里的字段名，非方法）
-后端公开方法 : 67
-文档有但代码没有: []
-代码有但文档没写: []
-签名不符合面板约定（需 def m(self, args=None)）: []
-```
-
-`btsm` CLI 8 个子命令（versions / status / backup list / config diagnose / db list / monitor / logs / jobs）
-在真实实例上均返回正常数据。
-
-## 5. 复现命令
-
-```bash
-# 1) 安装（真实）
-cd /www/server/panel/plugin/sql_manager
-/www/server/panel/pyenv/bin/python3 bin/btsm install 8.4.13
-/www/server/panel/pyenv/bin/python3 bin/btsm jobs <job_id>
-/www/server/panel/pyenv/bin/python3 bin/btsm status 8.4.13
-
-# 2) 面板 API
-/www/server/panel/pyenv/bin/python3 scripts/dev/panel-session.py --check
-NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/api-check.mjs \
-  --plugin sql_manager --methods ping,get_overview,db_list --param ver=8.4.13
-
-# 3) 无头浏览器
-NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --tabs
-
-# 收尾：删除临时面板会话
-rm -f /tmp/bt-panel-cookie.json
-```

@@ -74,10 +74,32 @@
 - 采集器 systemd `sql-manager-observer.service` active，sqlite 已积累 870+ 样本。
 - `monitor_status()`：`observer.running=true`，`points>0`，5m/1h 分桶可用。
 
-### 1.8 UI
+### 1.8 UI（v1.1.0 重构）
 
-页签 9 个（overview / install / service / database / user / backup / config / monitor / logs），
-v1.1.0 前端为单实例结构 + 面板集成卡；无头验收结果见下节（打包后复跑）。
+| 项 | 结果 |
+|---|---|
+| 构建 | `index.html` **415,127 字节**，build hash **6791ebcce3c8**，version 1.1.0 |
+| 页签 | 9 个（overview / install / service / database / user / backup / config / monitor / logs） |
+| 浏览器原生控件 | `<select>` **0**、`type="checkbox"` **0**、`type="file"` **0**、`type="date"` **0**（发布包内文件实测 grep） |
+| 自绘控件 | 下拉/勾选/滚动条全部自绘，支持键盘、点击外部关闭；暴露 `.value/.checked/.disabled` 兼容业务代码 |
+| 圆角 | `border-radius` 出现 **74** 次：根容器 10px、卡片 9px |
+| 关闭按钮 | `sm-close` 34×34 热区、hover 灰底；脚本就绪后隐藏面板原生 X（`.layui-layer-setwin` 规则 2 处），自绘 X 触发面板层关闭 |
+| 尺寸/间距 | spacing token 4/8/12/16/24；内容高度按内容撑开，实测面板弹层内 `maxH=948px`、内容区无二次滚动，超限才内部滚动 |
+| 面板融合 | `data-sm-ready` 标记 + `sm-embedded sm-w-sm 700px` 窄档；真实面板 layer `transform=none`、`setwin=none` |
+| 单实例文案 | 「单实例」×16、「更换版本」×3、「面板集成」×11、「安装向导」×2 |
+| 监控命中率 | 真实数据 97.6%（采集器存百分数，前端 `v<=1` 才 ×100，不再压平） |
+| 无头验收 | 真实面板 **9/9 页签通过、pageerror 0、console error 0**；截图 `docs/assets/panel-*.png` |
+| mock 验收 | 9/9 通过、0 报错；截图 `docs/assets/mock-*.png`；35 项交互断言全通过 |
+
+### 1.9 发布产物
+
+| 项 | 值 |
+|---|---|
+| 发布包 | `dist/sql_manager-1.1.0.zip`，316,412 字节，43 个条目，顶层 `sql_manager/` |
+| sha256 | `076745b2a92c4ec3885c1291f3e415203dbb29e08845e87f44069c5c186da965` |
+| GitHub Release | <https://github.com/gongjing666/sql-manager/releases/tag/v1.1.0>（zip + .sha256） |
+| 远端一致性 | 重新下载的资产与本地 zip 字节一致，sha256 相同 |
+| 面板原生页面 | `docs/assets/panel-native-database-page.png`（面板「数据库」页显示 `panel_demo_db`） |
 
 ---
 

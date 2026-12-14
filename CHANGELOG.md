@@ -26,6 +26,15 @@
 - 查询结果含 `datetime` 时面板 `jsonify` 失败 → 查询层统一转 JSON 安全类型。
 - `tables` / `rows` 是 MySQL 保留字，information_schema 查询必须换别名。
 
+### 前后端契约修复（真实面板联调）
+- `cnf_get.sections` 由数组改为「段名 → 条目数组」对象（附 `order`/`includes`/`blocks`），修复配置页显示「未找到 my.cnf」。
+- 库/表/用户的时间字段统一为 unix 秒（SQL 用 `UNIX_TIMESTAMP`），修复「最近更新 --」「NaN 天前」。
+- `monitor_status` 增加嵌套 `observer` 对象，修复监控页误报「采集器未运行」。
+- `backup_policy.limits` 补 `free_bytes/total_bytes/backup_dir_bytes`，修复备份页「0 B 可用」。
+- `install_check.plan.memory` 改为 `{total, available}`。
+- 概览实时统计库数/用户数（60 秒缓存）。
+- 新增 `is_eol` 布尔（`versions[]` 与 `releases.series[]`），前端只按它显示 EOL 徽标。
+
 ### 验证
 - 真实安装 MySQL 8.4.13（官方 tarball，MD5 与 GPG 双校验通过）并跑通建库/建表/写数/建用户/授权/
   改密/锁定/备份/校验/恢复/监控全链路；面板 API 32 个端点全通过；无头浏览器 9 页签截图。

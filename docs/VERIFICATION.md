@@ -105,7 +105,7 @@ cd /root/DSH/BT/SQL Manager && NODE_PATH=/root/dsh-browser-tools/node_modules \
 | logs 日志 | ✅ | 5058 | 694 | `panel-logs.png` |
 
 **汇总：9/9 通过；pageerror 0；console error 0；退出码 0。**
-页面构建信息：`{"version":"1.0.0","hash":"5bf398db3f8f","metaVersion":"1.0.0"}`。
+终版构建信息：`{"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-12-14T06:15:34Z"}`，`index.html` 377,730 字节。
 
 真实数据核对（概览页）：健康分 90/100，告警「缓冲池命中率偏低（96.48%）→ 考虑增大 innodb_buffer_pool_size」
 与后端 `get_overview` 返回一致；实例卡显示 端口 3306、库 3、用户 9、数据目录 2.11 GB 均来自真实实例。
@@ -163,6 +163,21 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --
 {"name":"sql_manager","title":"数据库管理器","versions":[{"version":"1.0.0","status":true}],"id":0,"pid":1035}
 ```
 
+## 3.3 前后端契约联调中修复的问题
+
+真实面板渲染后逐个页签比对，发现并修复的字段/语义不一致（均已复测）：
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| 1 | 配置页 my.cnf 显示「未找到」 | 后端 `sections` 返回数组，契约与前端是「段名 → 条目数组」对象 | `cnf_get` 改为对象 + `order`/`includes`/`blocks` |
+| 2 | 数据库「最近更新」全为 `--` | 后端返回 datetime 字符串，前端 `fmtTime` 按 unix 秒解析 | SQL 改 `UNIX_TIMESTAMP()`，库/表/用户时间字段统一秒 |
+| 3 | 用户页「最近访问」显示「NaN 天前」 | `password_last_changed` 是字符串 | 改为 `UNIX_TIMESTAMP` 秒 |
+| 4 | 监控页误报「采集器未运行」 | `monitor_status` 字段平铺，前端读 `observer.*` | 增加嵌套 `observer` 对象，保留顶层兼容 |
+| 5 | 备份页显示「0 B 可用」 | 前端读 `limits.free_bytes`，后端未返回 | `backup_policy.limits` 补 `free_bytes/total_bytes/backup_dir_bytes` |
+| 6 | 安装预检「可用内存」为空 | 前端读 `plan.memory.available`，后端给的是数字 | 改为 `{total, available}` |
+| 7 | 概览库数/用户数恒为 0 | `_version_row` 读注册表里从未写入的字段 | 对运行中实例实时统计（60 秒缓存） |
+| 8 | 8.4/9.7 显示 EOL、8.0 不显示 | 徽标按 `eol` 日期非空判断；`releases.series` 缺 `is_eol` | 新增 `is_eol` 布尔（versions 与 series 都有），前端只认 `is_eol` |
+
 ## 4. 真实环境暴露并修复的缺陷（附根因）
 
 | # | 现象 | 根因 | 修复 |
@@ -176,6 +191,33 @@ NODE_PATH=/root/dsh-browser-tools/node_modules node scripts/dev/e2e-panel.mjs --
 | 7 | 配置保存后实例起不来 | `os.replace` 写 my.cnf 后属主变回 root | 保存/回滚统一 `_own_for_mysql()` 修属主 |
 | 8 | 采集器 systemd 单元反复失败 | 开发目录路径含空格，systemd 拆词 | 生成无空格包装脚本 `/usr/local/bin/sm-observer`，单元只引用它 |
 | 9 | 重启后立刻查询全 0 | systemd `start` 返回时 mysqld 尚未 ready | `service_action` 启动后轮询 `db_ping` 直到就绪或超时，并返回 `ready` |
+
+## 5.1 面板真实导入安装（发布包）
+
+用最终发布包走面板两步安装（与用户在软件商店点「导入插件」等价）：
+
+```text
+$ ./scripts/dev/import-plugin.sh --zip dist/sql_manager-1.0.0.zip
+==> 1/2 上传 sql_manager-1.0.0.zip
+    tmp_path=/www/server/panel/temp/sql_manager name=sql_manager
+==> 2/2 安装（复制到 plugin/ 并执行 install.sh）
+{"status": true, "msg": "安装成功!"}
+== 初始化 sql_manager ==
+图标已同步：ico-sql_manager.png / ico-sql_manager.svg（两处静态目录）
+==> 图标 ico-sql_manager.png 5528 字节 / .svg 1528 字节
+```
+
+导入后 `POST /plugin?action=getConfigHtml&name=sql_manager` 返回 377,730 字节 HTML，
+内含 `hash":"377a1d1526dc"`，与构建产物一致。
+
+## 5.2 发布产物
+
+| 项 | 值 |
+|---|---|
+| 发布包 | `dist/sql_manager-1.0.0.zip`（293,517 字节，zip 顶层为 `sql_manager/`，43 个条目） |
+| 校验值 | `sha256 3f8c514d5ff0bc3aed4c02566a1bad8aa865d7a99033713e4a31e60d175e2176`（`sha256sum -c` 通过） |
+| GitHub 仓库 | <https://github.com/gongjing666/sql-manager>（4 个提交，`main` + tag `v1.0.0`） |
+| GitHub Release | <https://github.com/gongjing666/sql-manager/releases/tag/v1.0.0>（zip + .sha256 两个附件，可下载） |
 
 ## 6. 文档与代码一致性自检
 

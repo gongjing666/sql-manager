@@ -2654,18 +2654,44 @@
   function renderTabs() {
     var nav = $('#smTabs');
     if (!nav) return;
+    var build = (typeof window.__SM_BUILD__ === 'object' && window.__SM_BUILD__) || {};
+    // 首次创建后，后续只原地更新（页签节点必须稳定，避免 e2e/用户点击时 DOM 被替换）
+    if (!nav.querySelector('.sm-tab')) {
+      nav.innerHTML = TABS.map(function (tab) {
+        return '<button class="sm-tab" data-tab="' + tab.id + '" role="tab" aria-selected="false"><span class="sm-tab-label">' + tab.label + '</span></button>';
+      }).join('') +
+        '<span class="sm-tabs-meta"></span>';
+    }
     var cnt = { database: 0, user: 0 };
     var info = currentVersionInfo();
     if (info) {
       cnt.database = Number(info.dbs) || 0;
       cnt.user = Number(info.users) || 0;
     }
-    var build = (typeof window.__SM_BUILD__ === 'object' && window.__SM_BUILD__) || {};
-    nav.innerHTML = TABS.map(function (tab) {
-      var extra = cnt[tab.id] ? '<span class="sm-tab-cnt">' + cnt[tab.id] + '</span>' : '';
-      return '<button class="sm-tab' + (state.tab === tab.id ? ' active' : '') + '" data-tab="' + tab.id + '" role="tab" aria-selected="' + (state.tab === tab.id) + '">' + tab.label + extra + '</button>';
-    }).join('') +
-      '<span class="sm-tabs-meta" title="前端构建 ' + esc(build.built_at || '') + '">v' + esc(build.version || '0.0.0') + (build.hash ? ' · ' + esc(build.hash) : '') + '</span>';
+    TABS.forEach(function (tab) {
+      var node = nav.querySelector('.sm-tab[data-tab="' + tab.id + '"]');
+      if (!node) return;
+      var active = state.tab === tab.id;
+      node.classList.toggle('active', active);
+      node.setAttribute('aria-selected', active ? 'true' : 'false');
+      var badge = node.querySelector('.sm-tab-cnt');
+      var count = cnt[tab.id] || 0;
+      if (count) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'sm-tab-cnt';
+          node.appendChild(badge);
+        }
+        badge.textContent = String(count);
+      } else if (badge) {
+        badge.parentNode.removeChild(badge);
+      }
+    });
+    var meta = nav.querySelector('.sm-tabs-meta');
+    if (meta) {
+      meta.setAttribute('title', '前端构建 ' + (build.built_at || ''));
+      meta.textContent = 'v' + (build.version || '0.0.0') + (build.hash ? ' · ' + build.hash : '');
+    }
   }
 
   function syncTopbarInstance() {
@@ -3048,19 +3074,23 @@
     layer.style.marginTop = '0px';
     layer.style.height = h + 'px';
     layer.style.top = Math.max(16, Math.round((vh - h) / 2)) + 'px';
-    // 宽度保持面板给的 700px；仅在水平越界时收回视口内
-    var rect = layer.getBoundingClientRect();
-    var width = Math.round(rect.width || 700);
-    if (rect.left < 0 || rect.left + width > vw) {
-      layer.style.left = Math.max(8, Math.round((vw - width) / 2)) + 'px';
-    }
+    // 宽度：1000px，水平居中；视口不足时取 vw-40，保证 left + width <= vw
+    var layerW = Math.min(1000, Math.max(280, vw - 40));
+    layer.style.width = layerW + 'px';
+    layer.style.left = Math.round((vw - layerW) / 2) + 'px';
     content.style.height = contentH + 'px';
     content.style.overflow = 'auto';
     root.style.setProperty('--sm-viewport-h', contentH + 'px');
-    // 填满内容区，避免固定高度后在底部留下空白
+    // 填满内容区，避免固定高度后在底部留下空白；宽度跟随弹层
     root.style.height = contentH + 'px';
+    root.style.width = '100%';
     var shell = root.querySelector('.sm-shell');
-    if (shell) shell.style.height = '100%';
+    if (shell) {
+      shell.style.height = '100%';
+      shell.style.width = '100%';
+    }
+    // 弹层宽度变化后重新选择响应式档位（1000px 命中 lg 宽档）
+    syncWidthClass();
   }
 
   function syncViewportHeight() {
@@ -3080,7 +3110,7 @@
     if (!root) return;
     var width = root.clientWidth || 0;
     if (!width && root.getBoundingClientRect) width = root.getBoundingClientRect().width || 0;
-    var next = width >= 1100 ? 'sm-w-lg' : (width >= 780 ? 'sm-w-md' : 'sm-w-sm');
+    var next = width >= 960 ? 'sm-w-lg' : (width >= 760 ? 'sm-w-md' : 'sm-w-sm');
     ['sm-w-sm', 'sm-w-md', 'sm-w-lg'].forEach(function (name) {
       root.classList.toggle(name, name === next);
     });
@@ -3092,6 +3122,8 @@
     viewportBound = true;
     var resize = function () { syncViewportHeight(); syncWidthClass(); };
     window.addEventListener('resize', resize);
+    // 与 top/height 一起做一次防抖重算，覆盖面板在 resize 后的二次布局
+    window.addEventListener('resize', function () { scheduleLayerSync(100); });
     if (typeof ResizeObserver === 'function') {
       try {
         var observer = new ResizeObserver(function () { syncWidthClass(); });
@@ -3347,7 +3379,7 @@
         '<span class="sm-panel-meta-v">' + row[1] + '</span>' +
         '<span class="sm-badge ' + row[2] + '">' + (row[2] === 'ok' ? '正常' : (row[2] === 'warn' ? '待修复' : '异常')) + '</span></div>';
     }).join('') + '</div>';
-    var checksHTML = checks.length ? '<div class="sm-panel-check-list">' + checks.map(function (check) {
+    var checkRowHTML = function (check) {
       var level = check.level === 'risk' ? 'err' : (check.level === 'err' ? 'err' : (check.level === 'warn' ? 'warn' : 'ok'));
       var mark = level === 'ok' ? '✓' : (level === 'warn' ? '!' : '✕');
       return '<div class="sm-panel-check ' + level + '">' +
@@ -3356,12 +3388,19 @@
         (check.detail ? '<div class="sm-panel-check-detail">' + esc(check.detail) + '</div>' : '') +
         (level !== 'ok' && check.fix ? '<div class="sm-panel-check-fix">修复建议：' + esc(check.fix) + '</div>' : '') +
         '</div></div>';
-    }).join('') + '</div>' : '';
+    };
+    var checkListHTML = '';
+    if (bad.length) {
+      checkListHTML = '<div class="sm-panel-check-list">' + bad.map(checkRowHTML).join('') + '</div>' +
+        (checks.length > bad.length ? '<div class="sm-hint" style="margin-top:6px">其余 ' + (checks.length - bad.length) + ' 项自检通过</div>' : '');
+    } else if (checks.length) {
+      checkListHTML = '<div class="sm-info-box" style="margin-top:10px">' + checks.length + ' 项自检全部通过</div>';
+    }
     var scoreHTML = p.score == null ? '' : '<span class="sm-badge ' + (p.score >= 100 ? 'ok' : (p.score >= 80 ? 'warn' : 'err')) + '">自检 ' + esc(p.score) + ' 分</span>';
     return '<div class="sm-card"><div class="sm-card-head">' + UI.icon('plug', 15) + '面板集成' +
       '<span class="sm-card-sub">面板原生「数据库」功能</span><span class="sm-spacer"></span>' + scoreHTML + UI.badge(overallText, overallKind) +
       (overallKind !== 'ok' ? '<button class="sm-btn xs" data-act="panelRepair" title="写入 version.pl、启动脚本与面板凭据">' + UI.icon('wrench', 12) + '一键修复</button>' : '') +
-      '</div><div class="sm-card-body">' + metaHTML + checksHTML +
+      '</div><div class="sm-card-body">' + metaHTML + checkListHTML +
       (overallKind === 'ok' ? '<div class="sm-info-box" style="margin-top:10px">面板原生「数据库」页已可直接管理本实例：启动、建库、删库都会与本插件同步。</div>' : '') +
       '</div></div>';
   }

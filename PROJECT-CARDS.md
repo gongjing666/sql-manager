@@ -1,11 +1,12 @@
-<!-- deep-ptc:project-cards v1 next=R1,F1,Q1,T3 -->
+<!-- deep-ptc:project-cards v1 next=R1,F1,Q1,T4 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=2 updated=2026-12-14T07:29:41.072Z -->
+<!-- card id=tasks kind=tasks rev=3 updated=2026-12-14T07:50:20.980Z -->
 
 - **T1** [done] 在 /root/DSH/BT/SQL Manager 建立完整项目：插件目录 sql_manager（插件名=目录名）， — SQL Manager（数据库管理器）1.0.0 完成：插件 9 类管理能力、真实两版本 MySQL 运行、面板 API 32/32、真实面板无头 9/9、GitHub 仓库与 Release 均已发布。 (12/14)
 - **T2** [done] 修复前端在真实面板上的 4 处请求参数/数值缺陷：uninstall_version 与 backup_delete 的 — SQL Manager 1.1.0 完成：单实例接管 /www/server/mysql，面板原生「数据库」页可直接列出/新建/删除该实例的库；UI 重构为自绘控件 + 圆角 + 面板视觉；9/9 无头验收通过；v1.1.0 已发布。 (12/14)
+- **T3** [done] 修复插件窗口尺寸不对、整体偏下且底部被截断的问题 — 弹层尺寸与定位已修复：面板内垂直居中、四边完整可见、内容区内部滚动；1.1.1 已发布，四视口几何与 9 页签无头全部通过。 (12/14)

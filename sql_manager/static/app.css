@@ -971,7 +971,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-ring-label { fill: var(--sm-text-3); font-size: 10px; }
 
 /* ================================================================ 宽度自适应
- * 插件在面板里约 700px 宽（.layui-layer），mock 演示约 1568px。
+ * 插件在面板里 1000px 宽（小视口收敛到 vw-40），mock 演示约 1568px。
  * JS 根据 #sm-root 实际宽度切换 .sm-w-sm / .sm-w-md / .sm-w-lg，避免用视口媒体查询误判。 */
 #sm-root.sm-w-md .sm-grid.cols-2, #sm-root.sm-w-lg .sm-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #sm-root.sm-w-md .sm-grid.cols-3, #sm-root.sm-w-md .sm-grid.cols-4, #sm-root.sm-w-md .sm-grid.cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1011,6 +1011,30 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 @media (max-width: 640px) {
   #sm-root .sm-top-actions .sm-btn-text { display: none; }
 }
+
+/* 1000px 宽档：多列 + 更紧凑的纵向节奏（减少弹层内部滚动幅度） */
+#sm-root.sm-w-lg .sm-content { padding: 14px 16px; }
+#sm-root.sm-w-lg .sm-view { gap: 12px; }
+#sm-root.sm-w-lg .sm-card-head { min-height: 40px; }
+#sm-root.sm-w-lg .sm-card-body { padding: 12px 14px; }
+#sm-root.sm-w-lg .sm-instance-card .sm-card-body { padding: 14px; }
+#sm-root.sm-w-lg .sm-overview-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sm-s3); align-items: stretch; }
+#sm-root.sm-w-lg .sm-health { flex: 1; align-content: center; }
+#sm-root.sm-w-lg .sm-health { grid-template-columns: 150px minmax(0, 1fr); }
+#sm-root.sm-w-lg .sm-instance-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 16px; margin-top: 12px; padding-top: 10px; }
+#sm-root.sm-w-lg .sm-panel-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+#sm-root.sm-w-lg .sm-panel-meta-row { flex-wrap: wrap; align-items: flex-start; gap: 0 8px; padding: 6px 0; }
+#sm-root.sm-w-lg .sm-panel-meta-k { order: 1; width: auto; flex: none; }
+#sm-root.sm-w-lg .sm-panel-meta-row .sm-badge { order: 2; margin-left: auto; }
+#sm-root.sm-w-lg .sm-panel-meta-v { order: 3; flex: 1 1 100%; white-space: normal; overflow: visible; overflow-wrap: anywhere; word-break: break-word; line-height: 1.5; }
+#sm-root.sm-w-lg .sm-panel-check-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#sm-root.sm-w-lg .sm-panel-check { padding: 6px 9px; align-items: flex-start; }
+#sm-root.sm-w-lg .sm-panel-check .ico { margin-top: 0; }
+#sm-root.sm-w-lg .sm-alert-detail { overflow-wrap: anywhere; }
+#sm-root.sm-w-lg .sm-alert-list { gap: 6px; }
+#sm-root.sm-w-lg .sm-grid { gap: var(--sm-s3); }
+#sm-root.sm-w-lg .sm-cnf-row { padding: 2px 0; }
+#sm-root.sm-w-lg .sm-cnf-section + .sm-cnf-section { margin-top: 6px; }
 
 /* ================================================================ 动效降级 */
 @media (prefers-reduced-motion: reduce) {

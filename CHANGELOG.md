@@ -25,6 +25,7 @@
 - pymysql 在空参数时仍对 SQL 做 `%` 格式化，`@'%'` 会报错 → 空参数统一传 `None`。
 - 查询结果含 `datetime` 时面板 `jsonify` 失败 → 查询层统一转 JSON 安全类型。
 - `tables` / `rows` 是 MySQL 保留字，information_schema 查询必须换别名。
+- 并发重试同一版本时，失败的旧任务会把已成功的登记改写成 `origin=failed`（竞态）→ 失败处理增加保护：`binary/source` 记录不被降级。
 
 ### 前后端契约修复（真实面板联调）
 - `cnf_get.sections` 由数组改为「段名 → 条目数组」对象（附 `order`/`includes`/`blocks`），修复配置页显示「未找到 my.cnf」。
@@ -36,6 +37,7 @@
 - 新增 `is_eol` 布尔（`versions[]` 与 `releases.series[]`），前端只按它显示 EOL 徽标。
 
 ### 验证
-- 真实安装 MySQL 8.4.13（官方 tarball，MD5 与 GPG 双校验通过）并跑通建库/建表/写数/建用户/授权/
+- **源码构建实测**：MySQL 9.7.4 LTS 从官方源码包（409.6 MB）自动补依赖 → cmake（16 参数）→ `make -j16` →
+  `make install` → 初始化 → 启动，全程 938 秒（15.6 分钟），与 8.4.13（二进制）并存运行（3307/3306）。- 真实安装 MySQL 8.4.13（官方 tarball，MD5 与 GPG 双校验通过）并跑通建库/建表/写数/建用户/授权/
   改密/锁定/备份/校验/恢复/监控全链路；面板 API 32 个端点全通过；无头浏览器 9 页签截图。
   详见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。

@@ -485,6 +485,10 @@ def main():
         try:
             def _mark(r):
                 rec = (r.get('versions') or {}).get(ver) or {}
+                # 竞态保护：同一版本可能有并发的重试任务，失败的旧任务不能把
+                # 已经安装成功的登记降级成 failed。
+                if rec.get('origin') in ('binary', 'source'):
+                    return False
                 rec['origin'] = 'failed'
                 rec['error'] = message[:400]
                 r.setdefault('versions', {})[ver] = rec

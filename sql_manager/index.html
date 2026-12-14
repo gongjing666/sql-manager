@@ -685,6 +685,8 @@
 #sm-root .sm-alert-bar { width: 3px; border-radius: 2px; background: var(--sm-amber); flex: none; }
 #sm-root .sm-alert.risk .sm-alert-bar { background: var(--sm-red); }
 #sm-root .sm-alert.ok .sm-alert-bar { background: var(--sm-green); }
+#sm-root .sm-alert.info .sm-alert-bar { background: var(--sm-blue); }
+#sm-root .sm-alert-actions { margin-top: 4px; }
 #sm-root .sm-alert-main { min-width: 0; }
 #sm-root .sm-alert-title { font-size: 12.5px; font-weight: 600; }
 #sm-root .sm-alert-detail { font-size: 12px; color: var(--sm-text-2); margin-top: 1px; line-height: 1.5; }
@@ -974,7 +976,7 @@
   </div>
 </div>
 <script>
-window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-12-14T06:20:40.346Z"};
+window.__SM_BUILD__ = {"version":"1.0.0","hash":"cee3e2a8441e","built_at":"2026-12-14T06:22:53.990Z"};
 </script>
 <script>
 /*!
@@ -4296,14 +4298,23 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
         '<div class="sm-card"><div class="sm-card-body"><div class="sm-stat-label">任务</div><div class="sm-stat">' + (summary.running || 0) + '<span class="unit">进行中</span></div><div class="sm-stat-sub">累计 ' + (summary.total || 0) + ' 个 · 失败 ' + (summary.failed || 0) + ' 个</div></div></div>' +
         '<div class="sm-card"><div class="sm-card-body"><div class="sm-stat-label">采集器</div><div class="sm-stat">' + (observer.running ? '运行中' : '未运行') + '</div><div class="sm-stat-sub">最近采样 ' + fmtAgo(observer.last_sample) + ' · PID ' + (observer.pid || '--') + '</div></div></div>' +
         '</div>';
-      var levelText = { ok: '健康', warn: '需要关注', risk: '存在风险' }[health.level] || '健康';
-      var levelKind = { ok: 'ok', warn: 'warn', risk: 'err' }[health.level] || 'ok';
+      var levelText = { ok: '健康', warn: '需要关注', risk: '存在风险', idle: '未安装' }[health.level] || '正常';
+      var levelKind = { ok: 'ok', warn: 'warn', risk: 'err', idle: 'muted' }[health.level] || 'ok';
       var alerts = (health.alerts || []).map(function (alert) {
-        var kind = alert.level === 'risk' ? 'risk' : (alert.level === 'warn' ? 'warn' : 'ok');
+        var kind = alert.level === 'risk' ? 'risk' : (alert.level === 'warn' ? 'warn' : (alert.level === 'info' ? 'info' : 'ok'));
+        var fix = alert.fix == null ? '' : String(alert.fix).trim();
+        var fixHtml = '';
+        if (fix) {
+          if (/^(install|upgrade:[^\s]+|service:[^\s]+|config:[^\s]+)$/.test(fix)) {
+            fixHtml = '<div class="sm-alert-actions"><button class="sm-btn xs" data-act="alertFix" data-fix="' + esc(fix) + '">去处理</button></div>';
+          } else {
+            fixHtml = '<div class="sm-alert-fix">建议：' + esc(fix) + '</div>';
+          }
+        }
         return '<div class="sm-alert ' + kind + '"><span class="sm-alert-bar"></span><div class="sm-alert-main">' +
           '<div class="sm-alert-title">' + esc(alert.title) + '</div>' +
           '<div class="sm-alert-detail">' + esc(alert.detail || '') + '</div>' +
-          (alert.fix ? '<div class="sm-alert-fix">建议：' + esc(alert.fix) + '</div>' : '') +
+          fixHtml +
           '</div></div>';
       }).join('');
       if (!alerts) alerts = '<div class="sm-alert ok"><span class="sm-alert-bar"></span><div class="sm-alert-main"><div class="sm-alert-title">未发现异常</div><div class="sm-alert-detail">所有实例的服务状态、配置与备份检查均正常。</div></div></div>';
@@ -4329,7 +4340,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
         if (v.lts === true) badges += '<span title="' + (plannedEol ? '计划 EOL ' + esc(plannedEol) : 'LTS 长期支持版本') + '">' + UI.pill('LTS', 'info') + '</span>';
         if (v.is_eol === true) badges += '<span title="' + (plannedEol ? 'EOL 日期：' + esc(plannedEol) : '已停止维护') + '">' + UI.pill('EOL', 'err') + '</span>';
         if (v.incomplete) badges += UI.pill('安装未完成', 'warn');
-        badges += statusTag(v.status === 'running');
+        badges += v.status === 'installing' ? UI.pill('安装中', 'warn') : statusTag(v.status === 'running');
         return '<div class="sm-ver-card' + (active ? ' active' : '') + '" data-act="selectVersion" data-ver="' + esc(v.v) + '" role="button" tabindex="0">' +
           '<div class="sm-ver-top"><div><div class="sm-ver-name">' + esc(v.patch || v.v) + '</div>' +
           '<div class="sm-ver-line">' + esc(v.series || '') + ' 版本线 · ' + (v.origin === 'source' ? '源码构建' : '官方二进制') + '</div></div>' +
@@ -4527,7 +4538,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
     var active = item.series === inst.series;
     var badges = '';
     if (item.lts) badges += UI.pill('LTS', 'info');
-    if (item.is_eol === true) badges += '<span title="' + (item.eol ? 'EOL 日期 ' + esc(item.eol) : '已停止维护') + '">' + UI.pill('EOL', 'err') + '</span>';
+    if (item.is_eol === true || item.policy === 'eol') badges += '<span title="' + (item.eol ? 'EOL 日期 ' + esc(item.eol) : '已停止维护') + '">' + UI.pill('EOL', 'err') + '</span>';
     if (item.series === '26.10') badges += UI.pill('创新版', 'warn');
     return '<div class="sm-series-card' + (active ? ' active' : '') + '" data-act="installSeries" data-series="' + esc(item.series) + '" role="button" tabindex="0">' +
       '<div class="sm-series-badges">' + badges + '</div>' +
@@ -5074,8 +5085,18 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
           ver: state.current, user: user, host: host, password: password,
           auth_plugin: plugin, grants: JSON.stringify(grants)
         }).then(function () {
+          // 部分后端不会解析 grants 表单字段，这里补发逐库授权；GRANT 幂等，重复也不会出错。
+          return Promise.all(grants.map(function (grant) {
+            return api('user_grant', {
+              ver: state.current, user: user, host: host,
+              db: grant.db, privs: JSON.stringify(grant.privs)
+            }).then(function () { return { ok: true }; }, function (error) { return { ok: false, error: error.message }; });
+          }));
+        }).then(function (results) {
           dialog.close();
-          UI.toast('用户 ' + userKey(user, host) + ' 已创建', 'ok');
+          var failed = (results || []).filter(function (item) { return !item.ok; });
+          if (failed.length) UI.toast('用户已创建，但 ' + failed.length + ' 项授权失败：' + failed[0].error, 'warn');
+          else UI.toast('用户 ' + userKey(user, host) + ' 已创建', 'ok');
           state.user.grants = null;
           switchTab('user', { force: true });
         }).catch(function (error) { UI.toast(error.message || '创建失败', 'err'); });
@@ -5175,6 +5196,12 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
 
   // ---------------------------------------------------------------- 备份
   function backupData() { return state.data.backup || {}; }
+  function backupScopeText(backup) {
+    var databases = backup.databases;
+    if (!databases || databases === 'all' || (Array.isArray(databases) && (!databases.length || databases.indexOf('*') >= 0))) return '所有库';
+    if (Array.isArray(databases)) return databases.join(', ');
+    return String(databases);
+  }
   function openBackupSchedule() {
     api('backup_schedule', { ver: state.current }).then(function (data) {
       var schedule = data.schedule || {};
@@ -5185,7 +5212,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
           '<div class="sm-field"><label>cron 表达式</label><input class="sm-input sm-mono" id="smSchCron" value="' + esc(schedule.cron || '30 3 * * *') + '"><span class="sm-inline-msg" id="smSchCronMsg"></span></div>' +
           '<div class="sm-field"><label>保留份数</label><input class="sm-input" type="number" min="1" max="365" id="smSchKeep" value="' + esc(schedule.keep || 7) + '"></div>' +
           '<div class="sm-field"><label>备份类型</label>' + selectHtml([{ value: 'logical', label: '逻辑备份（mysqldump）' }, { value: 'physical', label: '物理备份（xtrabackup）' }], schedule.type || 'logical', 'id="smSchType"') + '</div>' +
-          '<div class="sm-field span-2"><label>备份范围</label>' + selectHtml([{ value: 'all', label: '所有数据库' }, { value: 'selected', label: '仅业务数据库（在立即备份中选）' }], schedule.databases === 'all' ? 'all' : 'selected', 'id="smSchDatabases"') + '</div>' +
+          '<div class="sm-field span-2"><label>备份范围</label>' + selectHtml([{ value: 'all', label: '所有数据库' }], 'all', 'id="smSchDatabases"') + '<span class="sm-hint">计划任务固定备份全部业务库；单库备份请使用「立即备份」。</span></div>' +
           '<div class="sm-field span-2"><span class="sm-hint">上次执行：' + (schedule.last_run ? fmtTs(schedule.last_run) : '从未') + ' · 下次执行：' + (schedule.next_run ? fmtTs(schedule.next_run) : '未排期') + '</span></div>' +
           '</div>',
         foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary" id="smSchSave">保存计划</button>'
@@ -5197,7 +5224,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
           cron: (dialog.q('#smSchCron').value || '').trim(),
           keep: dialog.q('#smSchKeep').value,
           type: dialog.q('#smSchType').value,
-          databases: dialog.q('#smSchDatabases').value === 'all' ? 'all' : JSON.stringify([])
+          databases: ''
         };
         api('backup_schedule', payload).then(function (result) {
           if (!result.cron_valid) { UI.toast(result.error || 'cron 表达式不合法', 'err'); return; }
@@ -5225,6 +5252,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
     dialog.q('#smRestoreSubmit').addEventListener('click', function () {
       var target = (dialog.q('#smRestoreDb').value || '').trim();
       var dropFirst = dialog.q('#smRestoreDrop').checked;
+      if (dropFirst && !target) { UI.toast('勾选「先删除目标库」时必须填写目标库名', 'warn'); return; }
       api('backup_restore', { ver: state.current, file: file, target_db: target, drop_first: dropFirst ? '1' : '0' }).then(function (result) {
         dialog.close();
         state.backup.jobId = result.job_id;
@@ -5281,7 +5309,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
             return '<tr><td><div class="mono sm-ellipsis" style="max-width:280px" title="' + esc(backup.file) + '">' + esc(backup.file) + '</div>' +
               '<div class="sm-muted" style="font-size:10.5px">' + esc(backup.note || '') + '</div></td>' +
               '<td class="small">' + UI.pill(backup.type === 'physical' ? '物理' : '逻辑', backup.type === 'physical' ? 'violet' : 'info') + '</td>' +
-              '<td class="small">' + (backup.databases === 'all' ? '所有库' : esc((backup.databases || []).join(', '))) + '</td>' +
+              '<td class="small">' + esc(backupScopeText(backup)) + '</td>' +
               '<td class="num">' + fmtBytes(backup.size) + '</td><td class="small sm-muted">' + fmtTime(backup.created_at) + '<br>' + backup.age_hours + ' 小时前</td>' +
               '<td>' + (backup.verified ? UI.pill('已验证', 'ok') : UI.pill('未校验', 'warn')) + '</td>' +
               '<td><div class="sm-row" style="gap:4px;flex-wrap:wrap">' +
@@ -5614,6 +5642,32 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
     var value = points[points.length - 1][key];
     return value == null ? 0 : value;
   }
+  var INNODB_LABELS = {
+    hit_rate: '缓冲池命中率', read_requests: '读请求次数', disk_reads: '磁盘读次数',
+    pages_total: '缓冲池总页数', pages_free: '空闲页数', used_ratio: '缓冲池使用率',
+    size: '缓冲池大小', dirty_pages: '脏页数', data_reads: '数据读次数',
+    data_writes: '数据写次数', data_read_bytes: '数据读字节', data_written_bytes: '数据写字节',
+    log_written_bytes: '日志写字节', log_waits: '日志等待次数', row_lock_waits: '行锁等待次数',
+    row_lock_time_ms: '行锁等待时间', deadlocks: '死锁次数', current_row_locks: '当前行锁等待',
+    rows_read: '读取行数', rows_inserted: '插入行数', rows_updated: '更新行数',
+    rows_deleted: '删除行数', queries_inside_innodb: '内部查询数'
+  };
+  function innodbLabel(key) {
+    return INNODB_LABELS[key] || String(key).replace(/_/g, ' ');
+  }
+  function innodbValue(key, value) {
+    if (value == null || value === '') return '--';
+    if (key === 'hit_rate' || key === 'used_ratio') return Number(value).toFixed(2) + '%';
+    if (key === 'size' || /_bytes$/.test(key)) return fmtBytes(value);
+    if (/_time_ms$/.test(key)) return fmtNum(value) + ' ms';
+    if (typeof value === 'number') return fmtNum(value);
+    return esc(String(value));
+  }
+  function yesFlag(value) {
+    if (value === true) return true;
+    if (value === false || value == null) return false;
+    return /^(yes|on|1|true)$/i.test(String(value).trim());
+  }
   function replicationHTML() {
     var repl = state.monitor.repl;
     if (!repl) return '<div class="sm-muted sm-small">正在读取主从复制状态…</div>';
@@ -5621,16 +5675,24 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
       return UI.empty({ title: '未配置主从复制', text: '该实例以单机模式运行。如需读写分离或高可用，可在配置页开启 log_bin 与 server-id 后配置从库。' });
     }
     var rows = (repl.replicas || []).map(function (replica) {
-      var ok = replica.io_running && replica.sql_running;
-      return '<div class="sm-repl-row"><div style="min-width:0;flex:1"><div class="mono sm-strong">' + esc(replica.host) + ':' + replica.port + '</div>' +
-        '<div class="sm-muted sm-small">延迟 ' + (replica.delay_seconds || 0) + ' 秒 · 心跳 ' + fmtAgo(replica.last_heartbeat) + '</div>' +
+      var ioOk = yesFlag(replica.io_running);
+      var sqlOk = yesFlag(replica.sql_running);
+      var host = replica.host || replica.source_host || replica.channel || '--';
+      var port = replica.port || replica.source_port || 3306;
+      var delay = replica.delay_seconds != null ? replica.delay_seconds
+        : (replica.seconds_behind != null ? replica.seconds_behind : 0);
+      var note = replica.last_heartbeat ? '心跳 ' + fmtAgo(replica.last_heartbeat) : (replica.gtid ? 'GTID ' + replica.gtid.slice(0, 40) : '');
+      return '<div class="sm-repl-row"><div style="min-width:0;flex:1"><div class="mono sm-strong">' + esc(host) + ':' + esc(port) + '</div>' +
+        '<div class="sm-muted sm-small">延迟 ' + (delay == null ? '--' : esc(delay)) + ' 秒' + (note ? ' · ' + esc(note) : '') + '</div>' +
         (replica.last_error ? '<div class="sm-inline-msg err">' + esc(replica.last_error) + '</div>' : '') + '</div>' +
-        '<div class="sm-priv-list">' + UI.pill('IO ' + (replica.io_running ? 'OK' : '停止'), replica.io_running ? 'ok' : 'err') +
-        UI.pill('SQL ' + (replica.sql_running ? 'OK' : '停止'), replica.sql_running ? 'ok' : 'err') +
-        UI.pill(ok ? '同步正常' : '异常', ok ? 'ok' : 'warn') + '</div></div>';
+        '<div class="sm-priv-list">' + UI.pill('IO ' + (ioOk ? 'OK' : '停止'), ioOk ? 'ok' : 'err') +
+        UI.pill('SQL ' + (sqlOk ? 'OK' : '停止'), sqlOk ? 'ok' : 'err') +
+        UI.pill(ioOk && sqlOk ? '同步正常' : '异常', ioOk && sqlOk ? 'ok' : 'warn') + '</div></div>';
     }).join('');
-    return (repl.master ? '<div class="sm-row" style="margin-bottom:4px"><span class="sm-hint">主库 binlog：</span><span class="mono sm-small">' + esc(repl.master.file) + ' @ ' + repl.master.pos + '</span></div>' : '') +
-      (rows || '<div class="sm-muted sm-small">没有从库</div>');
+    var masterFile = repl.master ? (repl.master.file || '') : '';
+    var masterPos = repl.master ? (repl.master.pos || '') : '';
+    var masterHtml = masterFile ? '<div class="sm-row" style="margin-bottom:4px"><span class="sm-hint">主库 binlog：</span><span class="mono sm-small">' + esc(masterFile) + ' @ ' + esc(masterPos) + '</span></div>' : '';
+    return masterHtml + (rows || '<div class="sm-muted sm-small">没有从库</div>');
   }
   function monitorDiagnoseHTML() {
     var diag = state.monitor.diagnose;
@@ -5675,6 +5737,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
       var latest = snapshot.latest || {};
       var status = monitorData().status || {};
       var observer = status.observer || {};
+      var collectorEnabled = status.enabled != null ? !!status.enabled : (observer.enabled !== false);
       var innodb = monitorData().innodb || { sections: {}, raw_excerpt: '' };
       var hit = latestOf(points, 'hit_rate');
       var inMb = function (value) { return Math.round((Number(value) || 0) / 1048576 * 10) / 10; };
@@ -5685,7 +5748,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
         (observer.running ? UI.pill('采集器运行中', 'ok') : UI.pill('采集器未运行', 'err')) +
         '<span class="sm-muted sm-small">采样间隔 ' + (observer.interval || '--') + 's · 保留 ' + (observer.retention_days || '--') + ' 天 · 样本 ' + (observer.points || 0) + ' 个</span>' +
         '<span class="sm-spacer"></span>' +
-        '<button class="sm-btn sm ghost" data-act="monitorToggle">' + (status.enabled ? '暂停采集' : '启用采集') + '</button>' +
+        '<button class="sm-btn sm ghost" data-act="monitorToggle">' + (collectorEnabled ? '暂停采集' : '启用采集') + '</button>' +
         '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button></div>';
       if (!snapshot.points || !snapshot.points.length) {
         html += emptyCard({
@@ -5713,7 +5776,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
       var sections = innodb.sections || {};
       var blocks = Object.keys(sections).map(function (key) {
         var title = { buffer_pool: '缓冲池', io: 'IO', locks: '锁', rows: '行操作' }[key] || key;
-        var kvs = Object.keys(sections[key] || {}).map(function (name) { return UI.kv(name, esc(String(sections[key][name]))); }).join('');
+        var kvs = Object.keys(sections[key] || {}).map(function (name) { return UI.kv(innodbLabel(name), innodbValue(name, sections[key][name])); }).join('');
         return '<div class="sm-innodb-block"><h4>' + esc(title) + '</h4>' + kvs + '</div>';
       }).join('');
       html += card('InnoDB 状态摘要', '<div class="sm-innodb-grid">' + (blocks || '<div class="sm-muted sm-small">无 InnoDB 数据</div>') + '</div>' +
@@ -6037,7 +6100,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
       if (inst.method === 'source') {
         call = api('build_start', {
           series: inst.series, patch: inst.patch, port: port, datadir: datadir,
-          opt_profile: form.opt_profile || 'default', extra_cmake: form.extra_cmake || ''
+          opt_profile: form.opt_profile || 'default', extra_cmake: form.extra_cmake || '', cmake_extra: form.extra_cmake || ''
         });
       } else {
         call = api('install_start', {
@@ -6196,6 +6259,8 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
       api('cnf_save', { ver: state.current, changes: JSON.stringify(payload), note: note }).then(function (result) {
         dialog.close();
         state.config.pending = {};
+        var saveErrors = result.errors || [];
+        if (saveErrors.length) UI.toast('部分变更未保存：' + saveErrors.slice(0, 3).join('；'), 'warn');
         UI.toast('my.cnf 已保存，快照 ' + ((result.snapshot || {}).id || ''), 'ok');
         var restart = result.restart_required || [];
         var reload = result.reload_required || [];
@@ -6440,7 +6505,7 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
       if (!ok) return;
       api('backup_start', {
         ver: state.current, type: type,
-        databases: allChecked ? 'all' : JSON.stringify(selected),
+        databases: allChecked ? '' : selected.join(','),
         note: note, compress: compress ? '1' : '0', lock_tables: lock ? '1' : '0'
       }).then(function (result) {
         state.backup.jobId = result.job_id;
@@ -6457,6 +6522,13 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
     },
     retry: function () {
       loadVersions().catch(function () {}).then(function () { reloadCurrent(); });
+    },
+    alertFix: function (el) {
+      var fix = String(el.getAttribute('data-fix') || '');
+      if (fix === 'install' || /^upgrade:/.test(fix)) { switchTab('install', { force: true }); return; }
+      if (/^service:/.test(fix)) { switchToTabWithVersion('service', fix.split(':')[1]); return; }
+      if (/^config:/.test(fix)) { switchToTabWithVersion('config', fix.split(':')[1]); return; }
+      switchTab('overview', { force: true });
     },
     gotoInstall: function () { switchTab('install', { force: true }); },
     gotoService: function (el) { switchToTabWithVersion('service', el.getAttribute('data-ver')); },
@@ -6737,7 +6809,9 @@ window.__SM_BUILD__ = {"version":"1.0.0","hash":"377a1d1526dc","built_at":"2026-
     },
     monitorToggle: function () {
       var status = (state.data.monitor && state.data.monitor.status) || {};
-      var next = status.enabled ? '0' : '1';
+      var observer = status.observer || {};
+      var enabled = status.enabled != null ? !!status.enabled : (observer.enabled !== false);
+      var next = enabled ? '0' : '1';
       api('monitor_toggle', { enabled: next }).then(function (result) {
         UI.toast(result.enabled ? '采集器已启用' : '采集器已暂停', 'ok');
         reloadCurrent();

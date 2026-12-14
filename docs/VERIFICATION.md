@@ -61,6 +61,32 @@ $ mysql --socket=/www/server/mysql_mgr/run/8.4.13/mysql.sock -uroot -p'***' -e '
 | 配置体检 | `cnf_diagnose` | 76 分；缓冲池占比偏低（62GB 主机仅给 8G）被标 risk 并给出建议值 |
 | 监控 | `monitor_snapshot` | 采集器 75 条样本，5m 窗口聚合 48 点 |
 
+### 1.4 源码构建（MySQL 9.7.4 LTS，多版本并存）
+
+同一台机器上用插件自己的构建流水线编译第二个版本，验证「源码构建 + 多版本并存」：
+
+```bash
+/www/server/panel/pyenv/bin/python3 bin/btsm install 9.7.4 --method source --port 3307
+```
+
+| 项 | 结果 |
+|---|---|
+| 源码包 | `mysql-9.7.4.tar.gz` 409.6 MB（`cdn.mysql.com/Downloads/MySQL-9.7/`） |
+| 依赖补全 | 自动安装缺失的 `numactl`（其余依赖已满足） |
+| cmake | 16 个参数（`-DCMAKE_INSTALL_PREFIX`/`-DMYSQL_DATADIR`/`-DWITH_SSL=system`… ）配置通过 |
+| 编译 | `make -j16`，4040+ 行输出，100% 完成（含 `innobase`、`sql_main` 全量目标） |
+| 安装 | `make install` → `/www/server/mysql_mgr/9.7.4` |
+| 初始化 | `mysqld --initialize-insecure` + systemd 单元 + 随机 root 密码 + 回连校验 |
+| 耗时 | **938 秒（15.6 分钟）**，manifest 记录 `jobs=16`、`deps_installed=["numactl"]` |
+| 运行态 | `SELECT VERSION()` → `9.7.4-sm`，端口 3307，PID 447928 |
+
+两版本并存时的 `versions()` 输出：
+
+```text
+9.7.4   9.7  port=3307 status=running origin=source  uptime=51s   size=2.1GB
+8.4.13  8.4  port=3306 status=running origin=binary  uptime=1554s size=2.1GB
+```
+
 ## 2. 面板 API（真实面板，非 mock）
 
 ```bash

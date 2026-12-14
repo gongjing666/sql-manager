@@ -9,6 +9,8 @@
 
   var PLUGIN = 'sql_manager';
   var MOCK = /[?&]mock=1/.test(location.search);
+  // ?mock=1&fresh=1：演示「尚未安装」的单实例向导（装完自动切换为实例管理页）
+  var FRESH = MOCK && /[?&]fresh=1/.test(location.search);
   var AUTH_ERROR = /认证失败|CSRF|csrf|登录.{0,6}过期|请重新登录/;
 
   var TABS = [
@@ -23,8 +25,6 @@
     { id: 'log', label: '日志' }
   ];
 
-  var SERIES_ORDER = ['8.0', '8.4', '9.7', '26.10'];
-
   // 全局状态：视图数据按页签缓存，切版本时统一失效
   var state = {
     tab: 'overview',
@@ -36,10 +36,10 @@
     dataVer: {},
     tabError: {},
     install: {
-      sub: 'install', series: '8.4', patch: '', method: 'binary',
-      check: null, checkError: null, checkSeq: 0, checkTimer: 0,
+      series: '8.4', patch: '8.4.13', method: 'binary',
+      check: null, checkError: null, checking: false, checkSeq: 0,
       jobId: '', job: null, jobTail: [], jobTimer: 0,
-      form: { port: '', datadir: '', basedir: '', root_password: '', opt_profile: 'default', extra_cmake: '' }
+      form: { root_password: '' }
     },
     db: {
       sub: 'list', search: '', sort: 'size',
@@ -435,27 +435,16 @@
     function build() {
       var m = {};
 
+      // v1.1.0：单实例 + 面板标准路径（与真实实例字段一致）
       m.versions = [
         {
-          v: '8.4.13', series: '8.4', patch: '8.4.13', status: 'running', port: 3306,
-          socket: '/www/server/mysql/8.4.13/mysql.sock', socket_ready: true,
-          datadir: '/www/server/mysql/8.4.13/data', basedir: '/www/server/mysql/8.4.13',
-          size: 7516192768, lts: true, eol: '2032-04-30', is_eol: false, origin: 'binary', incomplete: false,
+          v: '8.4.13', series: '8.4', patch: '8.4.13', full_version: '8.4.13',
+          status: 'running', running: true, pid: 453596, port: 3306,
+          socket: '/tmp/mysql.sock', socket_ready: true,
+          datadir: '/www/server/data', basedir: '/www/server/mysql',
+          size: 2263709070, lts: true, eol: '2032-04-30', is_eol: false, policy: 'lts',
+          origin: 'binary', incomplete: false,
           started_at: NOW - 3 * DAY, uptime: 3 * DAY, dbs: 12, users: 8
-        },
-        {
-          v: '9.7.4', series: '9.7', patch: '9.7.4', status: 'running', port: 3307,
-          socket: '/www/server/mysql/9.7.4/mysql.sock', socket_ready: true,
-          datadir: '/www/server/mysql/9.7.4/data', basedir: '/www/server/mysql/9.7.4',
-          size: 2254857830, lts: true, eol: '2034-04-30', is_eol: false, origin: 'source', incomplete: false,
-          started_at: NOW - DAY - 7200, uptime: DAY + 7200, dbs: 3, users: 2
-        },
-        {
-          v: '8.0.46', series: '8.0', patch: '8.0.46', status: 'stopped', port: 3308,
-          socket: '/www/server/mysql/8.0.46/mysql.sock', socket_ready: false,
-          datadir: '/www/server/mysql/8.0.46/data', basedir: '/www/server/mysql/8.0.46',
-          size: 3435973836, lts: true, eol: '2026-04-30', is_eol: true, origin: 'binary', incomplete: false,
-          started_at: 0, uptime: 0, dbs: 0, users: 0
         }
       ];
 
@@ -463,10 +452,10 @@
         '8.4.13': {
           full_version: '8.4.13', compile_os: 'Linux', compile_machine: 'x86_64',
           compile_options: ['-O3 -fno-semantic-interposition -pipe', 'USE_SSL', 'HAVE_OPENSSL'],
-          charset: 'utf8mb4', datadir: '/www/server/mysql/8.4.13/data',
-          basedir: '/www/server/mysql/8.4.13', tmpdir: '/tmp',
-          pid_file: '/www/server/mysql/8.4.13/data/mysql.pid',
-          socket: '/www/server/mysql/8.4.13/mysql.sock', port: 3306
+          charset: 'utf8mb4', datadir: '/www/server/data',
+          basedir: '/www/server/mysql', tmpdir: '/tmp',
+          pid_file: '/www/server/data/mysql.pid',
+          socket: '/tmp/mysql.sock', port: 3306
         },
         '9.7.4': {
           full_version: '9.7.4', compile_os: 'Linux', compile_machine: 'x86_64',
@@ -486,12 +475,12 @@
 
       m.service = {
         '8.4.13': {
-          v: '8.4.13', running: true, pid: 21044, port: 3306,
-          socket: '/www/server/mysql/8.4.13/mysql.sock', socket_ready: true,
+          v: '8.4.13', running: true, pid: 453596, port: 3306,
+          socket: '/tmp/mysql.sock', socket_ready: true,
           uptime: 3 * DAY, full_version: '8.4.13', connections: 34, threads_running: 3,
-          unit: { name: 'mysql-8.4.13', enabled: true },
-          datadir: '/www/server/mysql/8.4.13/data',
-          log_error: '/www/server/mysql/8.4.13/logs/mysql-error.log'
+          unit: { name: 'mysqld', enabled: true },
+          datadir: '/www/server/data',
+          log_error: '/www/server/data/error.log'
         },
         '9.7.4': {
           v: '9.7.4', running: true, pid: 18721, port: 3307,
@@ -570,22 +559,42 @@
       ];
 
       m.jobs = [
-        { job_id: 'sm-install-20261214-0230-a1b2', kind: 'install', ver: '8.4.13', status: 'done', created_at: NOW - 12 * 3600, ended_at: NOW - 12 * 3600 + 320, title: '安装 MySQL 8.4.13（官方二进制）', progress: 100, phase: 'done' },
+        { job_id: 'sm-install-20261214-0230-a1b2', kind: 'install', ver: '8.4.13', status: 'done', created_at: NOW - 12 * 3600, ended_at: NOW - 12 * 3600 + 320, title: '安装 MySQL 8.4.13（面板标准路径）', progress: 100, phase: 'done' },
         { job_id: 'sm-backup-20261214-0330-c3d4', kind: 'backup', ver: '8.4.13', status: 'done', created_at: NOW - 4 * 3600, ended_at: NOW - 4 * 3600 + 240, title: '每日全量备份（逻辑备份）', progress: 100, phase: 'done' },
-        { job_id: 'sm-build-20261213-1500-e5f6', kind: 'build', ver: '9.7.4', status: 'failed', created_at: NOW - DAY, ended_at: NOW - DAY + 900, title: '源码构建 MySQL 9.7.4', progress: 68, phase: 'make', error: 'make 失败：cc1plus: out of memory allocating 65536 bytes' },
         { job_id: 'sm-backup-20261214-1240-g7h8', kind: 'backup', ver: '8.4.13', status: 'running', created_at: NOW - 600, title: '备份所有数据库（逻辑备份）', progress: 62, phase: 'dump' },
         { job_id: 'sm-restore-20261214-0940-i9j0', kind: 'restore', ver: '8.4.13', status: 'cancelled', created_at: NOW - 3 * 3600, ended_at: NOW - 3 * 3600 + 80, title: '恢复 app_stage 到 app_stage_restore', progress: 18, phase: 'import' }
       ];
 
-      m.summary = { running: 2, failed: 1, total: 5 };
-      m.observer = { running: true, pid: 41233, interval: 5, last_sample: NOW - 2, points: 17280, db_size: 7516192768, retention_days: 30 };
+      m.summary = { running: 1, failed: 0, total: 4 };
+      m.observer = { running: true, pid: 41233, interval: 5, last_sample: NOW - 2, points: 856, db_size: 2263709070, retention_days: 30 };
       m.health = {
         score: 86, level: 'warn',
         alerts: [
-          { level: 'risk', title: '慢查询日志未开启', detail: '9.7.4 未开启 slow_query_log，慢查询无法采集与分析。', fix: '在「配置」页把 slow_query_log 设为 1，long_query_time 设为 1，然后重启服务。' },
-          { level: 'warn', title: 'InnoDB 缓冲池偏小', detail: '8.4.13 的 innodb_buffer_pool_size 仅 128M，命中率 96.2%，低于 99% 的健康线。', fix: '在「配置」页把 innodb_buffer_pool_size 调整为 12G（约占物理内存 60%）。' },
-          { level: 'warn', title: '8.0.46 已 EOL', detail: 'MySQL 8.0 已于 2026-04-30 停止维护，继续使用存在安全风险。', fix: '卸载 8.0.46，或仅保留为离线归档库并限制访问。' }
+          { level: 'warn', title: '慢查询日志未开启', detail: 'slow_query_log=0，慢查询无法采集与分析。', fix: '在「配置」页把 slow_query_log 设为 1，long_query_time 设为 1，然后重启服务。' },
+          { level: 'warn', title: 'InnoDB 缓冲池偏小', detail: 'innodb_buffer_pool_size 仅 128M，命中率 96.2%，低于 99% 的健康线。', fix: '在「配置」页把 innodb_buffer_pool_size 调整为 12G（约占物理内存 60%）。' }
         ]
+      };
+
+      // 面板集成自检（字段兼容 docs/API.md 的内嵌结构与真实后端的扁平 paths 结构）
+      m.panel = {
+        recognized: true, score: 92, instance: '8.4.13',
+        checks: [
+          { id: 'basedir', title: '面板程序目录 /www/server/mysql', level: 'ok', detail: '正常', fix: '' },
+          { id: 'mysqld', title: 'mysqld 可执行文件', level: 'ok', detail: '正常', fix: '' },
+          { id: 'version_pl', title: '版本标记 version.pl', level: 'ok', detail: '正常', fix: '' },
+          { id: 'initd', title: '服务脚本 /etc/init.d/mysqld', level: 'ok', detail: '正常', fix: '' },
+          { id: 'cnf_socket', title: '/etc/my.cnf 的 socket', level: 'ok', detail: '正常', fix: '' },
+          { id: 'cnf_port', title: '/etc/my.cnf 的 port=3306', level: 'ok', detail: '正常', fix: '' },
+          { id: 'mysql_root', title: '面板凭据 config.mysql_root', level: 'warn', detail: '面板库中的 root 密码与本实例不一致，面板「数据库」页可能无法登录。', fix: '点击「一键修复」把本实例 root 凭据同步到面板 config.mysql_root。' }
+        ],
+        paths: {
+          basedir: '/www/server/mysql', datadir: '/www/server/data', socket: '/tmp/mysql.sock',
+          port: 3306, cnf: '/etc/my.cnf', initd: '/etc/init.d/mysqld',
+          version_pl: '/www/server/mysql/version.pl',
+          panel_db: '/www/server/panel/data/db/panel.db'
+        },
+        version_pl: '8.4', panel_mysql_root_set: true,
+        evidence: { version_pl_exists: true, initd_exists: true, cnf_exists: true }
       };
       m.dbs = {
         '8.4.13': [
@@ -759,21 +768,21 @@
         }
       };
 
-      var cnfPath = '/www/server/mysql/8.4.13/etc/my.cnf';
+      var cnfPath = '/etc/my.cnf';
       m.cnf = {
         '8.4.13': makeCnf(cnfPath, [
           { section: '[client]', items: [
-            ['port', 3306], ['socket', '/www/server/mysql/8.4.13/mysql.sock']
+            ['port', 3306], ['socket', '/tmp/mysql.sock']
           ] },
           { section: '[mysqld]', items: [
             ['user', 'mysql'],
             ['server-id', 1],
             ['port', 3306],
             ['bind-address', '0.0.0.0'],
-            ['datadir', '/www/server/mysql/8.4.13/data'],
-            ['socket', '/www/server/mysql/8.4.13/mysql.sock'],
-            ['pid-file', '/www/server/mysql/8.4.13/data/mysql.pid'],
-            ['log-error', '/www/server/mysql/8.4.13/logs/mysql-error.log'],
+            ['datadir', '/www/server/data'],
+            ['socket', '/tmp/mysql.sock'],
+            ['pid-file', '/www/server/data/mysql.pid'],
+            ['log-error', '/www/server/data/error.log'],
             ['character-set-server', 'utf8mb4'],
             ['collation-server', 'utf8mb4_0900_ai_ci'],
             ['default_authentication_plugin', 'caching_sha2_password'],
@@ -797,7 +806,7 @@
             ['long_query_time', 2],
             ['skip_name_resolve', 0],
             ['binlog_format', 'ROW'],
-            ['log_bin', '/www/server/mysql/8.4.13/logs/mysql-bin'],
+            ['log_bin', '/www/server/data/mysql-bin'],
             ['binlog_expire_logs_seconds', 604800],
             ['sql_mode', 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'],
             ['time_zone', '+08:00'],
@@ -807,8 +816,8 @@
             ['quick', 'true'], ['max_allowed_packet', '64M'], ['single-transaction', 'true']
           ] },
           { section: '[mysqld_safe]', items: [
-            ['log-error', '/www/server/mysql/8.4.13/logs/mysql-error.log'],
-            ['pid-file', '/www/server/mysql/8.4.13/data/mysql.pid']
+            ['log-error', '/www/server/data/error.log'],
+            ['pid-file', '/www/server/data/mysql.pid']
           ] }
         ])
       };
@@ -1003,7 +1012,7 @@
         '[Warning] [MY-010055] [Server] IP address 10.0.0.77 could not be resolved; assuming it is not a host name.',
         '[Note] [MY-012922] [InnoDB] Waiting for purge to start',
         '[Warning] [MY-013360] [Server] Plugin mysql_native_password reported: mysql_native_password is deprecated and will be removed in a future release.',
-        '[Note] [MY-010001] [Server] /www/server/mysql/8.4.13/bin/mysqld (mysqld 8.4.13) starting as process 21044',
+        '[Note] [MY-010001] [Server] /www/server/mysql/bin/mysqld (mysqld 8.4.13) starting as process 453596',
         '[Note] [MY-012896] [InnoDB] The log sequence number 18492033110 in the system tablespace is ahead of the flushed log sequence number.',
         '[ERROR] [MY-012592] [InnoDB] Operating system error number 13 in a file operation.',
         '[Warning] [MY-012639] [InnoDB] The error means mysqld does not have the access rights to the directory.',
@@ -1016,7 +1025,7 @@
         '[Note] [MY-013180] [Server] Aborting connection 1203 to 10.0.0.23: max_allowed_packet exceeded',
         '[ERROR] [MY-012574] [InnoDB] Unable to lock ./ibdata1 error: 11',
         '[Note] [MY-011825] [InnoDB] Starting shutdown...',
-        '[Note] [MY-010113] [Server] /www/server/mysql/8.4.13/bin/mysqld: ready for connections. Version: 8.4.13  socket: /www/server/mysql/8.4.13/mysql.sock  port: 3306',
+        '[Note] [MY-010113] [Server] /www/server/mysql/8.4.13/bin/mysqld: ready for connections. Version: 8.4.13  socket: /tmp/mysql.sock  port: 3306',
         '[Warning] [MY-012681] [InnoDB] Page cleaner took 1326ms to flush 100 pages',
         '[Note] [MY-011825] [InnoDB] Purge done for trx n:o < 18492032160 undo n:o < 0 state: running',
         '[Warning] [MY-012681] [InnoDB] Page cleaner took 902ms to flush 120 pages',
@@ -1042,7 +1051,7 @@
       var errorLines = errorMessages.map(function (msg, i) {
         var level = msg.slice(1, msg.indexOf(']'));
         var clean = msg.replace(/^\[[^\]]+\] /, '');
-        return stamp(3600 - i * 73) + ' ' + (21044 + (i > 18 ? 1 : 0)) + ' [' + level + '] ' + clean;
+        return stamp(3600 - i * 73) + ' ' + (453596 + (i > 18 ? 1 : 0)) + ' [' + level + '] ' + clean;
       });
       var generalLines = [];
       for (var gi = 0; gi < 18; gi++) {
@@ -1079,19 +1088,20 @@
       function logFiles(root, opts) {
         var o = opts || {};
         return [
-          { kind: 'error', path: root + '/logs/mysql-error.log', size: o.errorSize || 2412544, mtime: NOW - 180, exists: true },
-          { kind: 'slow', path: root + '/logs/slow.log', size: o.slowExists === false ? 0 : (o.slowSize || 13421772), mtime: o.slowExists === false ? 0 : NOW - 420, exists: o.slowExists !== false },
-          { kind: 'general', path: root + '/logs/general.log', size: 0, mtime: 0, exists: false },
-          { kind: 'binlog', path: root + '/logs/mysql-bin.000042', size: 268435456, mtime: o.binlogExists === false ? 0 : NOW - 3600, exists: o.binlogExists !== false },
-          { kind: 'binlog', path: root + '/logs/mysql-bin.000041', size: 268435456, mtime: o.binlogExists === false ? 0 : NOW - 90000, exists: o.binlogExists !== false },
-          { kind: 'binlog', path: root + '/logs/mysql-bin.000040', size: 268435456, mtime: o.binlogExists === false ? 0 : NOW - 180000, exists: o.binlogExists !== false }
+          { kind: 'error', path: root + '/error.log', size: o.errorSize || 2412544, mtime: NOW - 180, exists: o.errorExists !== false },
+          { kind: 'slow', path: root + '/slow.log', size: o.slowExists === false ? 0 : (o.slowSize || 13421772), mtime: o.slowExists === false ? 0 : NOW - 420, exists: o.slowExists !== false },
+          { kind: 'general', path: root + '/general.log', size: 0, mtime: 0, exists: false }
         ];
       }
 
       m.logs = {
         '8.4.13': {
-          dir: '/www/server/mysql/8.4.13/logs',
-          files: logFiles('/www/server/mysql/8.4.13'),
+          dir: '/www/server/data',
+          files: logFiles('/www/server/data'),
+          binlogs: [
+            { name: 'mysql-bin.000001', size: 181 },
+            { name: 'mysql-bin.000002', size: 53470 }
+          ],
           tails: { error: errorLines, slow: slowLogLines, general: generalLines, binlog: binlogLines }
         },
         '9.7.4': {
@@ -1111,7 +1121,7 @@
         }
       };
 
-      m.slowTool = { path: '/www/server/mysql/8.4.13/logs/slow.log', lines: slowToolLines };
+      m.slowTool = { path: '/www/server/data/slow.log', lines: slowToolLines };
 
       m.runtimeSet = function (key, value) {
         var old = m.runtime.vars[key];
@@ -1123,7 +1133,27 @@
     }
 
     function get() {
-      if (!store) store = build();
+      if (!store) {
+        store = build();
+        if (FRESH) {
+          // 演示「未安装」：只保留面板/版本目录等静态信息，安装向导可完整走一遍
+          store.versions = [];
+          store.jobs = [];
+          store.summary = { running: 0, failed: 0, total: 0 };
+          store.health = { score: 100, level: 'idle', alerts: [] };
+          store.panel.recognized = false;
+          store.panel.score = 0;
+          store.panel.instance = '';
+          store.panel.version_pl = '';
+          store.panel.panel_mysql_root_set = false;
+          store.panel.checks = [
+            { id: 'basedir', title: '面板程序目录 /www/server/mysql', level: 'warn', detail: '目录不存在（尚未安装）', fix: '安装 MySQL 后自动创建并接管。' },
+            { id: 'version_pl', title: '版本标记 version.pl', level: 'warn', detail: '未检测到 /www/server/mysql/version.pl', fix: '安装完成后自动写入。' },
+            { id: 'initd', title: '服务脚本 /etc/init.d/mysqld', level: 'warn', detail: '未检测到启动脚本', fix: '安装完成后自动生成。' },
+            { id: 'mysql_root', title: '面板凭据 config.mysql_root', level: 'warn', detail: '面板尚未记录 root 凭据', fix: '安装完成后自动写入。' }
+          ];
+        }
+      }
       return store;
     }
 
@@ -1153,9 +1183,19 @@
       for (var i = 0; i < list.length; i++) if (list[i].v === ver) return list[i];
       return null;
     }
+    // 单实例：ver 参数可省略，缺省即当前实例
+    function currentVersion() {
+      var list = getM().versions;
+      return list && list.length ? list[0].v : null;
+    }
+    function instanceOf() {
+      var list = getM().versions;
+      return list && list.length ? list[0] : null;
+    }
+    function verOf(p) { return (p && p.ver) || currentVersion(); }
     function withUptime(v) {
       var c = clone(v);
-      c.uptime = c.status === 'running' ? Math.max(0, now() - Number(c.started_at || 0)) : 0;
+      c.uptime = (c.running || c.status === 'running') ? Math.max(0, now() - Number(c.started_at || 0)) : 0;
       return c;
     }
     function jobsSorted() {
@@ -1220,18 +1260,27 @@
       job.ended_at = now();
       var mc = getM();
       if (job.kind === 'install' || job.kind === 'build') {
-        var patch = job.target_patch || job.ver;
-        if (!versionOf(patch)) {
-          var series = String(patch).split('.').slice(0, 2).join('.');
-          mc.versions.push({
-            v: patch, series: series, patch: patch, status: 'stopped',
-            port: (job.meta && job.meta.port) || 3309, socket: '/www/server/mysql/' + patch + '/mysql.sock', socket_ready: false,
-            datadir: (job.meta && job.meta.datadir) || '/www/server/mysql/' + patch + '/data',
-            basedir: (job.meta && job.meta.basedir) || '/www/server/mysql/' + patch,
-            size: 0, lts: series !== '26.10', eol: false, origin: job.kind === 'build' ? 'source' : 'binary',
-            incomplete: true, started_at: 0, uptime: 0, dbs: 0, users: 0
-          });
-        }
+        // 单实例：安装完成后只保留这一个实例，并接管面板标准路径
+        var patch = job.target_patch || job.ver || '8.4.13';
+        mc.versions = [{
+          v: patch, series: '8.4', patch: patch, full_version: patch,
+          status: 'stopped', running: false, pid: 0, port: 3306,
+          socket: '/tmp/mysql.sock', socket_ready: false,
+          datadir: '/www/server/data', basedir: '/www/server/mysql',
+          size: 0, lts: true, eol: '2032-04-30', is_eol: false, policy: 'lts',
+          origin: job.kind === 'build' ? 'source' : 'binary',
+          incomplete: false, started_at: 0, uptime: 0, dbs: 0, users: 0
+        }];
+        mc.service[patch] = {
+          v: patch, running: false, pid: 0, port: 3306, socket: '/tmp/mysql.sock', socket_ready: false,
+          uptime: 0, full_version: patch, connections: 0, threads_running: 0,
+          unit: { name: 'mysqld', enabled: false }, datadir: '/www/server/data',
+          log_error: '/www/server/data/error.log'
+        };
+        mc.panel.recognized = true;
+        mc.panel.instance = patch;
+        mc.panel.version_pl = '8.4';
+        mc.panel.panel_mysql_root_set = true;
       }
       if (job.kind === 'backup') {
         var stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -1280,7 +1329,18 @@
       };
     };
     H.versions = function () {
-      return { errors: [], versions: getM().versions.map(withUptime), registry: { schema: 1, versions: {} } };
+      var mc = getM();
+      var list = mc.versions.map(withUptime);
+      return {
+        errors: [], versions: list, count: list.length,
+        instance: list[0] || null, single_instance: true,
+        panel: {
+          recognized: !!mc.panel.recognized,
+          checks: { basedir: true, mysqld: true, version_pl: !!mc.panel.version_pl, initd: true, cnf_socket: true, cnf_port: true, mysql_root: !!mc.panel.panel_mysql_root_set },
+          record: { v: list[0] ? list[0].v : '', port: 3306, root_user: 'root' }
+        },
+        registry: { schema: 2, managed: list.length }
+      };
     };
     H.version_detail = function (p) {
       var mc = getM();
@@ -1296,15 +1356,35 @@
     };
     H.get_overview = function () {
       var mc = getM();
-      var jobs = jobsSorted().slice(0, 5);
-      var running = 0;
-      var failed = 0;
-      mc.jobs.forEach(function (j) { if (j.status === 'running') running++; if (j.status === 'failed') failed++; });
+      var inst = instanceOf();
+      var list = inst ? [withUptime(inst)] : [];
+      var runningJobs = 0;
+      var failedJobs = 0;
+      mc.jobs.forEach(function (j) { if (j.status === 'running') runningJobs++; if (j.status === 'failed') failedJobs++; });
       return {
-        versions: mc.versions.map(withUptime), count: mc.versions.length,
-        running: mc.versions.filter(function (v) { return v.status === 'running'; }).length,
-        jobs: jobs, summary: { running: running, failed: failed, total: mc.jobs.length },
-        observer: mc.observer, health: mc.health
+        versions: list, instance: list[0] || null, count: list.length,
+        running: list.length && (list[0].running || list[0].status === 'running') ? 1 : 0,
+        jobs: jobsSorted().slice(0, 5),
+        summary: { running: runningJobs, failed: failedJobs, total: mc.jobs.length },
+        observer: mc.observer,
+        health: inst ? mc.health : { score: 100, level: 'idle', alerts: [] }
+      };
+    };
+    H.panel_status = function () { return clone(getM().panel); };
+    H.panel_repair = function () {
+      var mc = getM();
+      mc.panel.recognized = true;
+      mc.panel.score = 100;
+      mc.panel.instance = currentVersion() || '';
+      mc.panel.version_pl = currentVersion() ? '8.4' : '';
+      mc.panel.panel_mysql_root_set = !!currentVersion();
+      mc.panel.checks = (mc.panel.checks || []).map(function (c) {
+        return { id: c.id, title: c.title, level: 'ok', detail: '正常', fix: '' };
+      });
+      return {
+        fixed: ['/www/server/mysql/version.pl', '/etc/init.d/mysqld', 'config.mysql_root'],
+        recognized: true,
+        checks: { basedir: true, mysqld: true, version_pl: true, initd: true, cnf_socket: true, cnf_port: true, mysql_root: true }
       };
     };
     H.releases = function () {
@@ -1318,45 +1398,34 @@
     };
     H.install_methods = function () { return { methods: clone(getM().methods) }; };
 
-    H.install_check = function (p) {
+    H.install_check = function () {
       var mc = getM();
-      var series = p.series || '8.4';
-      var rel = null;
-      mc.releases.series.forEach(function (s) { if (s.series === series) rel = s; });
-      if (!rel) throw new Error('未知版本线：' + series);
-      var patch = p.patch || rel.latest;
-      var method = p.method === 'source' ? 'source' : 'binary';
       var blockers = [];
-      var warnings = [];
-      var installed = mc.versions.some(function (v) { return v.v === patch; });
-      if (installed) blockers.push(patch + ' 已安装（/www/server/mysql/' + patch + '），如需重装请先卸载');
-      if (method === 'binary' && series === '8.0' && (patch === '8.0.45' || patch === '8.0.46')) {
-        blockers.push('8.0.45 / 8.0.46 未提供官方 x86_64 二进制包（最后一个二进制版本为 8.0.44），请改用源码构建或选择 8.0.44');
-      }
-      if (series === '8.0') warnings.push('MySQL 8.0 已于 2026-04-30 EOL，不建议新装；生产请选择 8.4 或 9.7 LTS');
-      if (series === '26.10') warnings.push('26.10 为创新版本（非 LTS），只适合验证新特性，不建议承载生产业务');
-      if (rel.latest !== patch) warnings.push('所选补丁 ' + patch + ' 不是该版本线最新补丁（最新 ' + rel.latest + '）');
-      var used = mc.versions.map(function (v) { return Number(v.port); });
-      var port = Number(p.port) || 3306;
-      while (used.indexOf(port) >= 0) port += 1;
-      if (p.port && used.indexOf(Number(p.port)) >= 0) blockers.push('端口 ' + p.port + ' 已被已装实例占用');
-      if (port < 1024) blockers.push('端口必须大于 1024（当前 ' + port + '）');
-      var basedir = '/www/server/mysql/' + patch;
+      var warnings = ['安装会接管面板标准路径 /www/server/mysql 与 /etc/my.cnf，面板原生「数据库」功能将直接可用'];
+      if (mc.versions.length) blockers.push('已存在 MySQL 实例 ' + mc.versions[0].v + '（本插件只管理一个实例，请先在实例页卸载）');
       return {
         ok: blockers.length === 0, blockers: blockers, warnings: warnings,
+        series: '8.4', patch: '8.4.13', method: 'binary', single_instance: true,
         plan: {
-          port: port, datadir: basedir + '/data', basedir: basedir, socket: basedir + '/mysql.sock',
-          memory: { total: 68719476736, available: 41231686041 }, disk_free: 193273528320,
-          need_bytes: method === 'binary' ? 1288490188 : 6442450944, deps_ok: true
+          port: 3306, datadir: '/www/server/data', basedir: '/www/server/mysql',
+          socket: '/tmp/mysql.sock', cnf: '/etc/my.cnf',
+          memory: { total: 67055898624, available: 57902989312 },
+          disk_free: 864082800640, need_bytes: 1835056300, deps_ok: true,
+          url: 'https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.13-linux-glibc2.28-x86_64.tar.xz',
+          download_size: 834116500, md5: 'a9df9b2879009eb0bfdb9ece3315a3b1'
         },
-        method: method, series: series, patch: patch, target: basedir
+        glibc: '2.41'
       };
     };
     H.install_start = function (p) {
-      var job = startJob('install', p.patch || p.series, {
-        title: '安装 MySQL ' + p.patch + '（官方二进制）',
-        patch: p.patch,
-        meta: { method: p.method || 'binary', port: Number(p.port) || 3309, datadir: p.datadir, basedir: p.basedir }
+      if (getM().versions.length) throw new Error('已存在 MySQL 实例，请先卸载后再安装');
+      var job = startJob('install', '8.4.13', {
+        title: '安装 MySQL 8.4.13（面板标准路径）',
+        patch: '8.4.13',
+        meta: {
+          method: 'binary', port: 3306, datadir: '/www/server/data',
+          basedir: '/www/server/mysql', root_password: p.root_password || ''
+        }
       });
       return { job_id: job.job_id };
     };
@@ -1382,33 +1451,47 @@
       };
     };
     H.uninstall_check = function (p) {
-      var v = versionOf(p.ver);
-      if (!v) throw new Error('版本不存在：' + p.ver);
+      var ver = verOf(p);
+      var v = versionOf(ver);
+      if (!v) throw new Error('实例不存在：' + (ver || '（未安装）'));
       var blockers = [];
       var warnings = [];
-      if (v.status === 'running') blockers.push('MySQL ' + p.ver + ' 正在运行，请先在「服务」页停止服务');
-      warnings.push('卸载会删除安装目录，但数据目录默认保留（可在确认时勾选一并删除）');
-      warnings.push('请确认没有业务连接仍在使用该实例');
+      if (v.running || v.status === 'running') blockers.push('MySQL ' + ver + ' 正在运行，请先在「服务」页停止服务');
+      warnings.push('卸载会移除 /www/server/mysql、/etc/my.cnf、/etc/init.d/mysqld 与 version.pl，面板原生「数据库」功能将暂时不可用');
+      warnings.push('数据目录 /www/server/data 默认保留（可在确认时勾选一并删除）');
       return {
         ok: blockers.length === 0, blockers: blockers, warnings: warnings,
         artifacts: [
-          { path: '/www/server/mysql/' + p.ver, size: v.size },
-          { path: '/etc/systemd/system/mysql-' + p.ver + '.service', size: 1024 }
+          { path: '/www/server/mysql（安装目录）', size: v.size },
+          { path: '/etc/my.cnf（面板标准配置）', size: 1842 },
+          { path: '/etc/init.d/mysqld（启动脚本）', size: 1024 },
+          { path: '/www/server/mysql/version.pl（面板标记）', size: 16 }
         ],
         protect: [
-          { name: '数据目录', size: Math.round(v.size * 0.72) },
-          { name: '配置与自动快照', size: 188416 }
+          { name: '数据目录 /www/server/data', size: 1241513984 },
+          { name: '面板 config.mysql_root 凭据', size: 256 }
         ]
       };
     };
     H.uninstall_version = function (p) {
       var mc = getM();
-      var v = versionOf(p.ver);
-      if (!v) throw new Error('版本不存在：' + p.ver);
-      if (v.status === 'running') throw new Error('服务正在运行，无法卸载');
-      if (String(p.confirm || '') !== String(p.ver)) throw new Error('确认文本不匹配，未执行卸载');
-      mc.versions = mc.versions.filter(function (x) { return x.v !== p.ver; });
-      return { removed: ['/www/server/mysql/' + p.ver], kept: p.drop_data ? [] : ['/www/server/mysql/' + p.ver + '/data'] };
+      var ver = verOf(p);
+      var v = versionOf(ver);
+      if (!v) throw new Error('实例不存在：' + (ver || '（未安装）'));
+      if (v.running || v.status === 'running') throw new Error('服务正在运行，无法卸载');
+      if (!(String(p.confirm || '') === '1' || String(p.confirm || '') === String(ver))) throw new Error('确认文本不匹配，未执行卸载');
+      mc.versions = [];
+      mc.panel.recognized = false;
+      mc.panel.instance = '';
+      mc.panel.version_pl = '';
+      mc.panel.panel_mysql_root_set = false;
+      mc.panel.checks = (mc.panel.checks || []).map(function (c) {
+        return { id: c.id, title: c.title, level: 'warn', detail: '实例已卸载，等待重新安装', fix: c.fix || '' };
+      });
+      return {
+        removed: ['/www/server/mysql', '/etc/my.cnf', '/etc/init.d/mysqld', '/www/server/mysql/version.pl'],
+        kept: p.drop_data ? [] : ['/www/server/data']
+      };
     };
 
     H.job_list = function (p) {
@@ -1504,9 +1587,10 @@
       return { pack: pack, files: files, lines: lines };
     }
     H.logs_files = function (p) {
-      var pack = getM().logs[p.ver];
-      if (!pack) throw new Error('版本不存在：' + p.ver);
-      return { files: clone(pack.files), dir: pack.dir };
+      var ver = verOf(p);
+      var pack = getM().logs[ver];
+      if (!pack) throw new Error('版本不存在：' + ver);
+      return { files: clone(pack.files), dir: pack.dir, binlogs: clone(pack.binlogs || []) };
     };
     H.logs_tail = function (p) {
       var entry = logEntry(p.ver, p.kind || 'error');
@@ -2065,7 +2149,15 @@
       download: 'M12 3v13m0 0 5-5m-5 5-5-5M4 21h16',
       terminal: 'M4 5h16v14H4V5Zm4 4 3 3-3 3m6 0h4',
       shield: 'M12 3 5 6v6c0 5 3 8 7 9 4-1 7-4 7-9V6l-7-3Zm-3 9 2 2 4-4',
-      arrowRight: 'M5 12h14m0 0-6-6m6 6-6 6'
+      arrowRight: 'M5 12h14m0 0-6-6m6 6-6 6',
+      arrowLeft: 'M19 12H5m0 0 6-6m-6 6 6 6',
+      chevronDown: 'M6 9l6 6 6-6',
+      plug: 'M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0V8Zm6 9v4',
+      wrench: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.3 2.3-2-2 2.3-2.3Z',
+      copy: 'M9 9h11v11H9V9ZM5 15V4h11',
+      server: 'M4 4h16v6H4V4Zm0 10h16v6H4v-6Zm4-7h.01M8 17h.01',
+      folder: 'M3 6h6l2 2h10v11H3V6Z',
+      link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.5-1.5'
     };
 
     function icon(name, size) {
@@ -2101,6 +2193,7 @@
         (options.foot ? '<div class="sm-modal-foot">' + options.foot + '</div>' : '') +
         '</div>';
       rootEl().appendChild(mask);
+      hydrate(mask);
       var settled = false;
       var api = {
         mask: mask,
@@ -2109,6 +2202,7 @@
         close: function () {
           if (settled) return;
           settled = true;
+          closeSelectMenu();
           mask.remove();
           if (options.onClose) options.onClose();
         },
@@ -2219,10 +2313,295 @@
       return '<div class="sm-view-skel" role="status" aria-label="加载中">' + head + extra + body + '</div>';
     }
 
+    // ------------------------------------------------------------ 自绘控件
+    // 下拉与勾选框全部用 div/button 实现：不出现原生下拉、系统复选框等系统控件。
+    // 同时向元素暴露 .value / .checked / .disabled 属性，保持原有业务代码的读写方式不变。
+    var openMenu = null;
+    var menuOptionIndex = 0;
+
+    function normalizeOptions(options) {
+      return (options || []).map(function (item) {
+        if (item && typeof item === 'object') {
+          return {
+            value: String(item.value == null ? '' : item.value),
+            label: String(item.label == null ? item.value : item.label)
+          };
+        }
+        return { value: String(item), label: String(item) };
+      });
+    }
+
+    function optionHTML(item, attrs) {
+      return '<button type="button" class="sm-option" data-value="' + esc(item.value) + '" data-label="' + esc(item.label) + '"' + (attrs || '') + '>' + esc(item.label) + '</button>';
+    }
+
+    function select(options, current, attrs) {
+      var list = normalizeOptions(options);
+      var selected = list[0] || { value: '', label: '' };
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].value) === String(current)) { selected = list[i]; break; }
+      }
+      var src = list.map(function (item) { return optionHTML(item); }).join('');
+      return '<div class="sm-select" data-sm-select role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false"' +
+        ' data-value="' + esc(selected.value) + '"' + (attrs ? ' ' + attrs : '') + '>' +
+        '<span class="sm-select-text">' + esc(selected.label) + '</span>' +
+        '<span class="sm-select-caret">' + icon('chevronDown', 12) + '</span>' +
+        '<span class="sm-select-src">' + src + '</span>' +
+        '</div>';
+    }
+
+    function sourceOptions(el) {
+      return Array.prototype.slice.call(el.querySelectorAll('.sm-select-src .sm-option'));
+    }
+
+    function emit(el, type) {
+      var event;
+      try { event = new Event(type, { bubbles: true }); }
+      catch (e) {
+        event = document.createEvent('HTMLEvents');
+        event.initEvent(type, true, false);
+      }
+      el.dispatchEvent(event);
+    }
+
+    function setSelectValue(el, value, silent) {
+      var opts = sourceOptions(el);
+      var found = null;
+      for (var i = 0; i < opts.length; i++) {
+        if (String(opts[i].getAttribute('data-value')) === String(value)) { found = opts[i]; break; }
+      }
+      if (!found) return;
+      var next = found.getAttribute('data-value') || '';
+      var changed = String(el.getAttribute('data-value') || '') !== String(next);
+      el.setAttribute('data-value', next);
+      var text = el.querySelector('.sm-select-text');
+      if (text) text.textContent = found.getAttribute('data-label') || found.textContent;
+      if (changed && !silent) emit(el, 'change');
+    }
+
+    function setSelectOptions(el, options, current) {
+      var list = normalizeOptions(options);
+      var src = el.querySelector('.sm-select-src');
+      if (!src) return;
+      src.innerHTML = list.map(function (item) { return optionHTML(item); }).join('');
+      var pick = list.length ? list[0].value : '';
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].value) === String(current)) { pick = list[i].value; break; }
+      }
+      setSelectValue(el, pick, true);
+    }
+
+    function isSelectDisabled(el) { return el.getAttribute('aria-disabled') === 'true'; }
+
+    function closeSelectMenu() {
+      if (!openMenu) return;
+      var menu = openMenu.menu;
+      var el = openMenu.el;
+      if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
+      if (el) {
+        el.classList.remove('open');
+        el.setAttribute('aria-expanded', 'false');
+      }
+      openMenu = null;
+      document.removeEventListener('mousedown', onDocMouseDown, true);
+      document.removeEventListener('keydown', onMenuKeydown, true);
+      window.removeEventListener('scroll', onWindowScroll, true);
+      window.removeEventListener('resize', closeSelectMenu);
+    }
+
+    function onDocMouseDown(event) {
+      if (!openMenu) return;
+      if (openMenu.menu.contains(event.target) || openMenu.el.contains(event.target)) return;
+      closeSelectMenu();
+    }
+
+    function onWindowScroll(event) {
+      if (!openMenu) return;
+      if (openMenu.menu && event.target && openMenu.menu.contains(event.target)) return;
+      closeSelectMenu();
+    }
+
+    function menuButtons() {
+      return openMenu ? Array.prototype.slice.call(openMenu.menu.querySelectorAll('.sm-option')) : [];
+    }
+
+    function highlightMenu(index) {
+      var buttons = menuButtons();
+      if (!buttons.length) return;
+      menuOptionIndex = (index + buttons.length) % buttons.length;
+      buttons.forEach(function (button, i) {
+        button.classList.toggle('active', i === menuOptionIndex);
+        if (i === menuOptionIndex && button.scrollIntoView) {
+          try { button.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        }
+      });
+    }
+
+    function chooseMenu(index) {
+      if (!openMenu) return;
+      var buttons = menuButtons();
+      if (!buttons[index]) return;
+      var el = openMenu.el;
+      var value = buttons[index].getAttribute('data-value');
+      closeSelectMenu();
+      setSelectValue(el, value, false);
+      try { el.focus(); } catch (e) {}
+    }
+
+    function onMenuKeydown(event) {
+      if (!openMenu) return;
+      var key = event.key;
+      if (key === 'Escape') {
+        event.preventDefault();
+        var el = openMenu.el;
+        closeSelectMenu();
+        try { el.focus(); } catch (e) {}
+        return;
+      }
+      if (key === 'ArrowDown') { event.preventDefault(); highlightMenu(menuOptionIndex + 1); return; }
+      if (key === 'ArrowUp') { event.preventDefault(); highlightMenu(menuOptionIndex - 1); return; }
+      if (key === 'Home') { event.preventDefault(); highlightMenu(0); return; }
+      if (key === 'End') { event.preventDefault(); highlightMenu(menuButtons().length - 1); return; }
+      if (key === 'Enter' || key === ' ') { event.preventDefault(); chooseMenu(menuOptionIndex); }
+    }
+
+    function openSelectMenu(el) {
+      if (isSelectDisabled(el)) return;
+      if (openMenu && openMenu.el === el) { closeSelectMenu(); return; }
+      closeSelectMenu();
+      var source = sourceOptions(el);
+      if (!source.length) return;
+      var current = el.getAttribute('data-value');
+      var menu = document.createElement('div');
+      menu.className = 'sm-select-menu';
+      menu.setAttribute('role', 'listbox');
+      var selectedIndex = 0;
+      menu.innerHTML = source.map(function (option, index) {
+        var selected = String(option.getAttribute('data-value')) === String(current);
+        if (selected) selectedIndex = index;
+        return '<button type="button" class="sm-option' + (selected ? ' active' : '') + '" role="option" data-index="' + index + '" data-value="' + esc(option.getAttribute('data-value')) + '" aria-selected="' + (selected ? 'true' : 'false') + '">' +
+          '<span>' + esc(option.getAttribute('data-label') || option.textContent) + '</span>' +
+          (selected ? '<span class="sm-option-check">' + icon('check', 12) + '</span>' : '') +
+          '</button>';
+      }).join('');
+      var root = rootEl();
+      if (!root) return;
+      root.appendChild(menu);
+      var rect = el.getBoundingClientRect();
+      var width = Math.max(rect.width, 132);
+      menu.style.minWidth = Math.round(width) + 'px';
+      menu.style.left = Math.round(rect.left) + 'px';
+      var menuH = menu.offsetHeight;
+      var spaceBelow = window.innerHeight - rect.bottom;
+      var top = rect.bottom + 4;
+      if (spaceBelow < menuH + 8 && rect.top > menuH + 8) top = rect.top - menuH - 4;
+      menu.style.top = Math.round(Math.max(8, top)) + 'px';
+      el.classList.add('open');
+      el.setAttribute('aria-expanded', 'true');
+      openMenu = { menu: menu, el: el };
+      menuOptionIndex = selectedIndex;
+      menu.addEventListener('click', function (event) {
+        var option = event.target && event.target.closest ? event.target.closest('.sm-option') : null;
+        if (!option) return;
+        event.preventDefault();
+        chooseMenu(Number(option.getAttribute('data-index')) || 0);
+      });
+      document.addEventListener('mousedown', onDocMouseDown, true);
+      document.addEventListener('keydown', onMenuKeydown, true);
+      window.addEventListener('scroll', onWindowScroll, true);
+      window.addEventListener('resize', closeSelectMenu);
+    }
+
+    function hydrateSelect(el) {
+      if (el.__smSelectReady) return;
+      el.__smSelectReady = true;
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get: function () { return el.getAttribute('data-value') || ''; },
+        set: function (value) { setSelectValue(el, value, true); }
+      });
+      Object.defineProperty(el, 'disabled', {
+        configurable: true,
+        get: function () { return isSelectDisabled(el); },
+        set: function (value) {
+          if (value) { el.setAttribute('aria-disabled', 'true'); closeSelectMenu(); }
+          else el.removeAttribute('aria-disabled');
+        }
+      });
+      if (!el.getAttribute('data-value')) {
+        var opts = sourceOptions(el);
+        if (opts.length) setSelectValue(el, opts[0].getAttribute('data-value'), true);
+      }
+      el.addEventListener('click', function (event) {
+        event.preventDefault();
+        openSelectMenu(el);
+      });
+      el.addEventListener('keydown', function (event) {
+        if (isSelectDisabled(el)) return;
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (!openMenu || openMenu.el !== el) { openSelectMenu(el); return; }
+          if (event.key === 'ArrowUp') highlightMenu(menuOptionIndex - 1);
+          if (event.key === 'ArrowDown') highlightMenu(menuOptionIndex + 1);
+        }
+        if (event.key === 'Escape') closeSelectMenu();
+      });
+    }
+
+    function checkbox(options) {
+      options = options || {};
+      return '<button type="button" class="sm-check" data-sm-check role="checkbox" aria-checked="' + (options.checked ? 'true' : 'false') + '"' +
+        (options.disabled ? ' aria-disabled="true"' : '') + (options.attrs ? ' ' + options.attrs : '') + '>' +
+        '<span class="sm-check-box">' + icon('check', 11) + '</span>' +
+        '<span class="sm-check-text">' + (options.label || '') + '</span>' +
+        '</button>';
+    }
+
+    function hydrateCheck(el) {
+      if (el.__smCheckReady) return;
+      el.__smCheckReady = true;
+      var isChecked = function () { return el.getAttribute('aria-checked') === 'true'; };
+      Object.defineProperty(el, 'checked', {
+        configurable: true,
+        get: isChecked,
+        set: function (value) { el.setAttribute('aria-checked', value ? 'true' : 'false'); }
+      });
+      Object.defineProperty(el, 'disabled', {
+        configurable: true,
+        get: function () { return el.getAttribute('aria-disabled') === 'true'; },
+        set: function (value) {
+          if (value) el.setAttribute('aria-disabled', 'true');
+          else el.removeAttribute('aria-disabled');
+        }
+      });
+      el.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (el.getAttribute('aria-disabled') === 'true') return;
+        el.setAttribute('aria-checked', isChecked() ? 'false' : 'true');
+        emit(el, 'change');
+      });
+    }
+
+    function hydrate(scope) {
+      if (!scope || !scope.querySelectorAll) return;
+      var nodes = [];
+      if (scope.matches) {
+        if (scope.matches('[data-sm-select]') || scope.matches('[data-sm-check]')) nodes.push(scope);
+      }
+      Array.prototype.push.apply(nodes, scope.querySelectorAll('[data-sm-select], [data-sm-check]'));
+      nodes.forEach(function (node) {
+        if (node.hasAttribute('data-sm-select')) hydrateSelect(node);
+        if (node.hasAttribute('data-sm-check')) hydrateCheck(node);
+      });
+    }
+
     return {
       icon: icon, toast: toast, modal: modal, confirm: confirm,
       pill: pill, badge: badge, kv: kv, empty: empty, errorBox: errorBox,
-      progress: progress, jobStatus: jobStatus, jobPhase: jobPhase, skeleton: skeleton
+      progress: progress, jobStatus: jobStatus, jobPhase: jobPhase, skeleton: skeleton,
+      select: select, setSelectOptions: setSelectOptions, checkbox: checkbox, hydrate: hydrate,
+      closeSelectMenu: closeSelectMenu
     };
   })();
   // ---------------------------------------------------------------- 外壳与路由
@@ -2232,23 +2611,21 @@
   function shell() {
     var root = rootEl();
     if (!root) return;
-    var build = (typeof window.__SM_BUILD__ === 'object' && window.__SM_BUILD__) || {};
     root.innerHTML =
       '<div class="sm-shell">' +
       '<header class="sm-topbar">' +
-      '<div class="sm-brand"><span class="sm-logo">SQL</span><h1>数据库管理器</h1></div>' +
+      '<div class="sm-instance" id="smInstanceChip"></div>' +
       '<span class="sm-badge info" id="smDemoBadge" style="display:none">演示数据</span>' +
-      '<div class="sm-ver-wrap"><label for="smVerSelect">当前版本</label>' +
-      '<select class="sm-select sm-ver-select" id="smVerSelect" title="切换当前管理的 MySQL 版本"></select></div>' +
-      '<span class="sm-top-meta" id="smTopMeta">正在读取版本…</span>' +
       '<span class="sm-spacer"></span>' +
-      '<span class="sm-badge muted" id="smBuildBadge" title="前端构建版本">v—</span>' +
-      '<button class="sm-btn sm ghost" data-act="jobs" title="查看进行中的任务">' + UI.icon('clock', 13) + '任务中心' +
+      '<div class="sm-top-actions">' +
+      '<button class="sm-btn sm ghost" data-act="jobs" title="查看进行中的任务">' + UI.icon('clock', 14) + '<span class="sm-btn-text">任务中心</span>' +
       '<span class="sm-badge" id="smJobCount" style="display:none;margin-left:2px">0</span></button>' +
-      '<button class="sm-btn sm ghost" data-act="refresh" title="刷新当前页">' + UI.icon('refresh', 13) + '刷新</button>' +
+      '<button class="sm-btn sm ghost" data-act="refresh" title="刷新当前页">' + UI.icon('refresh', 14) + '<span class="sm-btn-text">刷新</span></button>' +
+      '<button class="sm-close" data-act="closePlugin" title="关闭插件" aria-label="关闭插件">' + UI.icon('x', 16) + '</button>' +
+      '</div>' +
       '<div class="sm-top-progress" id="smTopProgress"><i></i></div>' +
       '</header>' +
-      '<nav class="sm-tabs" id="smTabs"></nav>' +
+      '<nav class="sm-tabs" id="smTabs" role="tablist" aria-label="数据库管理器页签"></nav>' +
       '<main class="sm-content" id="smContent"></main>' +
       '<div class="sm-toast-wrap" id="smToasts"></div>' +
       '</div>';
@@ -2256,17 +2633,11 @@
       var demo = $('#smDemoBadge');
       if (demo) {
         demo.style.display = '';
-        demo.textContent = '演示数据 · mock=1';
+        demo.textContent = FRESH ? '演示 · 未安装' : '演示数据 · mock=1';
       }
     }
-    var badge = $('#smBuildBadge');
-    if (badge) {
-      badge.textContent = 'v' + (build.version || '0.0.0');
-      badge.title = '前端构建 ' + (build.version || '?') + ' · ' + (build.built_at || '') + (build.hash ? ' · ' + build.hash : '');
-    }
     renderTabs();
-    syncVersionSelect();
-    syncTopMeta();
+    syncTopbarInstance();
     bind();
   }
 
@@ -2276,9 +2647,8 @@
     }
     return null;
   }
-  function versionLabel(v) {
-    if (!v) return '--';
-    return v.v + (v.status === 'running' ? ' · 运行中' : ' · 已停止') + (v.incomplete ? ' · 安装未完成' : '');
+  function isRunning(info) {
+    return !!(info && (info.running || info.status === 'running'));
   }
 
   function renderTabs() {
@@ -2290,45 +2660,31 @@
       cnt.database = Number(info.dbs) || 0;
       cnt.user = Number(info.users) || 0;
     }
+    var build = (typeof window.__SM_BUILD__ === 'object' && window.__SM_BUILD__) || {};
     nav.innerHTML = TABS.map(function (tab) {
-      var extra = '';
-      if (cnt[tab.id]) extra = '<span class="sm-tab-cnt">' + cnt[tab.id] + '</span>';
+      var extra = cnt[tab.id] ? '<span class="sm-tab-cnt">' + cnt[tab.id] + '</span>' : '';
       return '<button class="sm-tab' + (state.tab === tab.id ? ' active' : '') + '" data-tab="' + tab.id + '" role="tab" aria-selected="' + (state.tab === tab.id) + '">' + tab.label + extra + '</button>';
-    }).join('');
+    }).join('') +
+      '<span class="sm-tabs-meta" title="前端构建 ' + esc(build.built_at || '') + '">v' + esc(build.version || '0.0.0') + (build.hash ? ' · ' + esc(build.hash) : '') + '</span>';
   }
 
-  function syncVersionSelect() {
-    var select = $('#smVerSelect');
-    if (!select) return;
-    if (!state.versions.length) {
-      select.innerHTML = '<option value="">未安装 MySQL 版本</option>';
-      select.disabled = true;
+  function syncTopbarInstance() {
+    var chip = $('#smInstanceChip');
+    if (!chip) return;
+    var info = currentVersionInfo();
+    if (!info) {
+      chip.innerHTML = '<span class="sm-instance-dot"></span><div class="sm-instance-text">' +
+        '<span class="sm-instance-title">尚未安装 MySQL 实例</span>' +
+        '<span class="sm-instance-meta">单实例 · 面板标准路径 · 端口 3306</span></div>';
       return;
     }
-    select.disabled = false;
-    select.innerHTML = state.versions.map(function (v) {
-      return '<option value="' + esc(v.v) + '"' + (v.v === state.current ? ' selected' : '') + '>' + esc(versionLabel(v)) + '</option>';
-    }).join('');
-  }
-
-  function syncTopMeta() {
-    var meta = $('#smTopMeta');
-    if (!meta) return;
-    if (!state.versions.length) {
-      meta.textContent = '尚未安装 MySQL';
-      return;
-    }
-    var running = state.versions.filter(function (v) { return v.status === 'running'; }).length;
-    meta.textContent = '已安装 ' + state.versions.length + ' 个版本 · ' + running + ' 个运行中';
-  }
-
-  function setVersion(ver) {
-    if (!ver || ver === state.current) return;
-    state.current = ver;
-    resetVersionScoped();
-    syncVersionSelect();
-    renderTabs();
-    switchTab(state.tab, { force: true });
+    var running = isRunning(info);
+    chip.innerHTML = '<span class="sm-instance-dot' + (running ? ' on' : '') + '"></span>' +
+      '<div class="sm-instance-text"><span class="sm-instance-title">MySQL ' + esc(info.patch || info.v) + '</span>' +
+      '<span class="sm-instance-meta">端口 ' + esc(info.port || 3306) + ' · socket ' + esc(info.socket || '/tmp/mysql.sock') + '</span></div>' +
+      (info.lts ? '<span class="sm-badge info">LTS</span>' : '') +
+      (info.is_eol ? '<span class="sm-badge err">EOL</span>' : '') +
+      '<span class="sm-badge ' + (running ? 'ok' : 'muted') + '">' + (running ? '运行中' : '已停止') + '</span>';
   }
 
   function resetVersionScoped() {
@@ -2415,9 +2771,9 @@
         '<div class="sm-card"><div class="sm-card-body">' +
         UI.empty({
           icon: UI.icon('database', 30),
-          title: '还没有可管理的 MySQL 版本',
-          text: '该页签需要先安装一个 MySQL 版本。安装完成后即可管理服务、数据库、用户、备份、配置、监控与日志。',
-          actions: '<button class="sm-btn primary" data-act="gotoInstall">' + UI.icon('download', 13) + '去「安装」页</button>'
+          title: '还没有安装 MySQL 实例',
+          text: '单实例模式下，服务、数据库、用户、备份、配置、监控与日志都作用于同一个面板标准路径实例。先到「安装」页创建它。',
+          actions: '<button class="sm-btn primary" data-act="gotoInstall">' + UI.icon('download', 13) + '去安装 MySQL 8.4 LTS</button>'
         }) +
         '</div></div></div>';
       return;
@@ -2444,6 +2800,7 @@
       return;
     }
     content.innerHTML = html;
+    UI.hydrate(content);
     content.classList.remove('sm-anim');
     void content.offsetWidth;
     content.classList.add('sm-anim');
@@ -2458,17 +2815,7 @@
 
   function loadVersions() {
     return api('versions').then(function (data) {
-      state.versions = (data && data.versions) || [];
-      var exists = false;
-      state.versions.forEach(function (v) { if (v.v === state.current) exists = true; });
-      if (!exists) {
-        var running = null;
-        state.versions.forEach(function (v) { if (!running && v.status === 'running') running = v; });
-        state.current = running ? running.v : (state.versions[0] ? state.versions[0].v : null);
-      }
-      renderTabs();
-      syncVersionSelect();
-      syncTopMeta();
+      syncVersionsFrom(data || {});
     });
   }
 
@@ -2663,13 +3010,105 @@
     });
   }
 
-  // ---------------------------------------------------------------- 启动
+  // ---------------------------------------------------------------- 面板融合/启动
+  // 面板弹层（.layui-layer）内容区高度动态可用：按视口减去标题栏，不写死 calc(100vh - Npx)；
+  // 内容超过该高度时由 .sm-content 内部滚动。
+  function syncViewportHeight() {
+    var root = rootEl();
+    if (!root) return;
+    var height;
+    if (root.classList.contains('sm-embedded')) {
+      var layer = root.closest('.layui-layer');
+      var title = layer ? layer.querySelector('.layui-layer-title') : null;
+      var titleH = title && title.getBoundingClientRect ? title.getBoundingClientRect().height : 0;
+      height = window.innerHeight - (titleH || 42) - 10;
+      if (!(height > 240)) height = Math.max(240, window.innerHeight - 90);
+    } else {
+      height = window.innerHeight - 32;
+    }
+    root.style.setProperty('--sm-viewport-h', Math.max(240, Math.round(height)) + 'px');
+  }
+
+  // 按插件实际宽度切换档位：面板弹层约 700px 走窄档，独立演示页走宽档。
+  function syncWidthClass() {
+    var root = rootEl();
+    if (!root) return;
+    var width = root.clientWidth || 0;
+    if (!width && root.getBoundingClientRect) width = root.getBoundingClientRect().width || 0;
+    var next = width >= 1100 ? 'sm-w-lg' : (width >= 780 ? 'sm-w-md' : 'sm-w-sm');
+    ['sm-w-sm', 'sm-w-md', 'sm-w-lg'].forEach(function (name) {
+      root.classList.toggle(name, name === next);
+    });
+  }
+
+  var viewportBound = false;
+  function bindViewport() {
+    if (viewportBound) return;
+    viewportBound = true;
+    var resize = function () { syncViewportHeight(); syncWidthClass(); };
+    window.addEventListener('resize', resize);
+    if (typeof ResizeObserver === 'function') {
+      try {
+        var observer = new ResizeObserver(function () { syncWidthClass(); });
+        observer.observe(rootEl());
+      } catch (e) {}
+    }
+    setTimeout(resize, 120);
+    setTimeout(resize, 600);
+  }
+
+  // 动态插入的 DOM（弹窗/权限面板等）自动补齐自绘控件的属性与交互
+  function watchHydration(root) {
+    if (typeof MutationObserver !== 'function' || !root) return;
+    var observer = new MutationObserver(function (mutations) {
+      mutations.forEach(function (mutation) {
+        Array.prototype.forEach.call(mutation.addedNodes, function (node) {
+          if (node.nodeType === 1) UI.hydrate(node);
+        });
+      });
+    });
+    observer.observe(root, { childList: true, subtree: true });
+  }
+
+  // 关闭插件：面板里关闭所在 .layui-layer；独立演示页尝试 window.close() 并给出提示。
+  function closePlugin() {
+    var root = rootEl();
+    var layer = root && root.closest ? root.closest('.layui-layer') : null;
+    if (layer) {
+      var closeBtn = layer.querySelector('.layui-layer-setwin .layui-layer-close') || layer.querySelector('.layui-layer-close');
+      if (closeBtn) {
+        try { closeBtn.click(); return; } catch (e) {}
+      }
+      try {
+        if (window.layer && typeof window.layer.closeAll === 'function') { window.layer.closeAll(); return; }
+      } catch (e) {}
+      try {
+        if (window.parent && window.parent !== window) { window.parent.postMessage('closePlugin', '*'); return; }
+      } catch (e) {}
+    }
+    try { window.close(); } catch (e) {}
+    setTimeout(function () {
+      if (window.closed) return;
+      UI.toast(MOCK ? '演示模式：真实面板中此按钮会关闭插件弹层' : '当前页面无法自动关闭，请使用面板右上角关闭', 'info');
+    }, 40);
+  }
+
   function startApp(root) {
     ROOT = root;
     var embedded = !!(root.closest && (root.closest('.layui-layer') || root.closest('.bt-plugin-body') || root.closest('.plugin-body')));
     root.classList.add(embedded ? 'sm-embedded' : 'sm-standalone');
-    if (!embedded) document.title = '数据库管理器 - 宝塔面板';
+    if (!embedded) {
+      document.documentElement.classList.add('sm-standalone-html');
+      if (document.body) document.body.classList.add('sm-standalone-page');
+      document.title = '数据库管理器 - 宝塔面板';
+    }
     shell();
+    syncWidthClass();
+    syncViewportHeight();
+    bindViewport();
+    watchHydration(root);
+    // 自绘关闭按钮已就绪后才隐藏面板原生 X；脚本异常时面板 X 保持可用
+    root.setAttribute('data-sm-ready', '1');
     loadVersions().then(function () {
       switchTab(state.tab, { force: true });
       refreshJobBadge();
@@ -2679,7 +3118,7 @@
       var content = $('#smContent');
       if (content) {
         content.innerHTML = '<div class="sm-view"><div class="sm-card"><div class="sm-card-body">' +
-          UI.errorBox(error.message || String(error), '无法读取 MySQL 版本列表') +
+          UI.errorBox(error.message || String(error), '无法读取 MySQL 实例列表') +
           '<div class="sm-info-box" style="margin-top:12px">' +
           '请确认插件后端已正确安装（sql_manager_main.py 可被面板加载），或检查面板会话是否过期。' +
           '</div>' +
@@ -2690,9 +3129,9 @@
       }
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') refreshJobBadge();
+      if (document.visibilityState === 'visible') { refreshJobBadge(); syncViewportHeight(); }
     });
-    window.__SM = { state: state, api: api, switchTab: switchTab, views: Views };
+    window.__SM = { state: state, api: api, switchTab: switchTab, views: Views, close: closePlugin };
   }
 
   function boot() {
@@ -2730,18 +3169,9 @@
   function sectionTitle(text) {
     return '<div class="sm-section-title">' + esc(text) + '</div>';
   }
-  function statusTag(running, extra) {
-    return running ? UI.pill(extra || '运行中', 'ok') : UI.pill(extra || '已停止', 'muted');
-  }
   function selectHtml(options, current, attrs) {
-    return '<select class="sm-select" ' + (attrs || '') + '>' + options.map(function (item) {
-      var value = typeof item === 'string' ? item : item.value;
-      var label = typeof item === 'string' ? item : item.label;
-      return '<option value="' + esc(value) + '"' + (String(value) === String(current) ? ' selected' : '') + '>' + esc(label) + '</option>';
-    }).join('') + '</select>';
-  }
-  function goInstallAction(text) {
-    return '<button class="sm-btn primary" data-act="gotoInstall">' + UI.icon('download', 13) + (text || '去「安装」页') + '</button>';
+    // 统一走自绘下拉（无原生 select 元素）
+    return UI.select(options, current, attrs);
   }
   function noDataTable(cols, text) {
     return '<table class="sm-table"><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody><tr><td colspan="' + cols.length + '" class="sm-table-empty">' + esc(text) + '</td></tr></tbody></table>';
@@ -2753,116 +3183,212 @@
     return state.data[key] || {};
   }
   function syncVersionsFrom(data) {
-    if (data && Array.isArray(data.versions)) {
-      state.versions = data.versions;
-      var exists = false;
-      state.versions.forEach(function (v) { if (v.v === state.current) exists = true; });
-      if (!exists) state.current = state.versions[0] ? state.versions[0].v : null;
-      syncVersionSelect();
-      renderTabs();
-      syncTopMeta();
+    if (!data) return;
+    var list = Array.isArray(data.versions) ? data.versions : null;
+    if (!list && data.instance) list = [data.instance];
+    if (!list) {
+      if (data.count === 0) list = [];
+      else return;
     }
+    // 单实例：只用第 1 个实例；旧后端返回多个时取运行中的第一个
+    var inst = data.instance || null;
+    if (!inst) {
+      list.forEach(function (v) { if (!inst && (v.running || v.status === 'running')) inst = v; });
+      inst = inst || list[0] || null;
+    }
+    state.versions = list.length ? [inst] : [];
+    state.current = inst ? inst.v : null;
+    renderTabs();
+    syncTopbarInstance();
   }
 
-  // ---------------------------------------------------------------- 概览
+  // ---------------------------------------------------------------- 概览（单实例）
+  function overviewInstance() {
+    var data = state.data.overview || {};
+    return data.instance || (data.versions && data.versions[0]) || null;
+  }
+
+  function overviewInstanceHTML(info) {
+    if (!info) {
+      return '<div class="sm-card sm-instance-card"><div class="sm-card-body">' +
+        UI.empty({
+          icon: UI.icon('database', 30),
+          title: '尚未安装 MySQL 实例',
+          text: '插件按面板标准路径管理唯一实例：/www/server/mysql → /www/server/data，socket /tmp/mysql.sock，端口 3306。安装后自动接管面板原生「数据库」功能。',
+          actions: '<button class="sm-btn primary" data-act="gotoInstall">' + UI.icon('download', 13) + '安装 MySQL 8.4 LTS</button>'
+        }) + '</div></div>';
+    }
+    var running = isRunning(info);
+    var stats = [
+      { label: '实例状态', value: running ? '运行中' : '已停止' },
+      { label: '端口', value: String(info.port || 3306) },
+      { label: 'Socket', value: info.socket || '/tmp/mysql.sock', mono: true },
+      { label: '数据目录', value: info.datadir || '/www/server/data', mono: true },
+      { label: '数据库', value: info.dbs == null ? '--' : String(info.dbs) },
+      { label: '用户', value: info.users == null ? '--' : String(info.users) },
+      { label: '数据量', value: fmtBytes(info.size) },
+      { label: '运行时长', value: running ? fmtDuration(info.uptime) : '--' }
+    ];
+    return '<div class="sm-card sm-instance-card"><div class="sm-card-body">' +
+      '<div class="sm-instance-head">' +
+      '<span class="sm-status-orb' + (running ? '' : ' off') + '"></span>' +
+      '<div style="min-width:0"><div class="sm-instance-name">MySQL ' + esc(info.patch || info.v) +
+      (info.lts ? UI.pill('LTS', 'info') : '') + (info.is_eol ? UI.pill('EOL', 'err') : '') +
+      UI.pill(running ? '运行中' : '已停止', running ? 'ok' : 'muted') + '</div>' +
+      '<div class="sm-instance-sub">' + (info.origin === 'source' ? '源码构建' : '官方二进制') +
+      ' · 面板标准路径 ' + esc(info.basedir || '/www/server/mysql') + ' · 单实例管理</div></div>' +
+      '<span class="sm-spacer"></span>' +
+      '<div class="sm-row" style="flex-wrap:wrap">' +
+      '<button class="sm-btn sm" data-act="gotoService">' + UI.icon('power', 13) + '服务</button>' +
+      '<button class="sm-btn sm" data-act="gotoConfig">' + UI.icon('settings', 13) + '配置</button>' +
+      '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button>' +
+      '</div></div>' +
+      '<div class="sm-instance-stats">' + stats.map(function (stat) {
+        return '<div class="sm-instance-stat"><div class="label">' + esc(stat.label) + '</div>' +
+          '<div class="value' + (stat.mono ? ' mono' : '') + '" title="' + esc(stat.value) + '">' + esc(stat.value) + '</div></div>';
+      }).join('') + '</div></div></div>';
+  }
+
+  function panelIntegrationHTML() {
+    var p = state.data.panel;
+    var err = state.data.panelError;
+    if (err) {
+      return '<div class="sm-card"><div class="sm-card-head">' + UI.icon('plug', 15) + '面板集成<span class="sm-spacer"></span>' + UI.badge('不可用', 'err') + '</div>' +
+        '<div class="sm-card-body">' + UI.errorBox(err, '面板集成状态读取失败') +
+        '<div class="sm-row" style="margin-top:10px"><button class="sm-btn sm" data-act="refresh">' + UI.icon('refresh', 13) + '重新读取</button>' +
+        '<span class="sm-hint">该接口用于确认面板原生「数据库」页能否直接管理本实例。</span></div></div></div>';
+    }
+    if (!p) {
+      return '<div class="sm-card"><div class="sm-card-head">' + UI.icon('plug', 15) + '面板集成<span class="sm-spacer"></span>' + UI.badge('读取中', 'muted') + '</div>' +
+        '<div class="sm-card-body"><div class="sm-hint">正在自检 version.pl、启动脚本、my.cnf 与面板凭据…</div></div></div>';
+    }
+    var checks = Array.isArray(p.checks) ? p.checks : [];
+    var bad = checks.filter(function (check) { return check.level && check.level !== 'ok'; });
+    var paths = p.paths || {};
+    var recognized = !!p.recognized;
+    var overallKind = !recognized ? 'err' : (bad.length ? 'warn' : 'ok');
+    var overallText = !recognized ? '未接管' : (bad.length ? bad.length + ' 项待修复' : '已接管');
+    var vpl = p.version_pl && typeof p.version_pl === 'object' ? (p.version_pl.value || '') : (p.version_pl || '');
+    var vplPath = (p.version_pl && typeof p.version_pl === 'object' && p.version_pl.path) || paths.version_pl || '/www/server/mysql/version.pl';
+    var initd = p.initd && typeof p.initd === 'object' ? p.initd : { path: paths.initd || '/etc/init.d/mysqld', executable: !!(p.evidence && p.evidence.initd_exists) };
+    var cnf = p.cnf && typeof p.cnf === 'object' ? p.cnf : { path: paths.cnf || '/etc/my.cnf', exists: !!(p.evidence && p.evidence.cnf_exists), socket: paths.socket || '', port: paths.port || '' };
+    var pdb = p.panel_db && typeof p.panel_db === 'object' ? p.panel_db : { path: paths.panel_db || '/www/server/panel/data/db/panel.db', mysql_root_set: p.panel_mysql_root_set !== false, match: undefined };
+    var checkLevel = function (id) {
+      for (var i = 0; i < checks.length; i++) if (checks[i].id === id) return checks[i].level || 'ok';
+      return null;
+    };
+    var levelBad = function (level) { return level === 'warn' || level === 'risk' || level === 'err'; };
+    var vplOk = !!vpl && !levelBad(checkLevel('version_pl'));
+    var initdOk = initd.executable !== false && !levelBad(checkLevel('initd'));
+    var cnfOk = cnf.exists !== false && !levelBad(checkLevel('cnf_socket')) && !levelBad(checkLevel('cnf_port'));
+    var pdbOk = pdb.mysql_root_set !== false && pdb.match !== false && !levelBad(checkLevel('mysql_root'));
+    var instance = overviewInstance();
+    var metaRows = [
+      ['面板识别', recognized ? '已识别 MySQL ' + esc(p.instance || (instance && instance.v) || '') : '未识别到实例', recognized ? 'ok' : 'err'],
+      ['version.pl', esc(vpl || '--') + ' · ' + esc(vplPath), vplOk ? 'ok' : 'warn'],
+      ['服务脚本', esc(initd.path || '/etc/init.d/mysqld') + (initd.executable ? '（可执行）' : '（缺失）'), initdOk ? 'ok' : 'warn'],
+      ['my.cnf', esc(cnf.path || '/etc/my.cnf') + ' · socket ' + esc(cnf.socket || paths.socket || '--') + ' · port ' + esc(cnf.port || paths.port || '--'), cnfOk ? 'ok' : 'warn'],
+      ['面板凭据', 'config.mysql_root ' + (pdb.mysql_root_set ? '已写入' : '未写入') + ' · ' + esc(pdb.path || ''), pdbOk ? 'ok' : 'warn']
+    ];
+    var metaHTML = '<div class="sm-panel-meta">' + metaRows.map(function (row) {
+      return '<div class="sm-panel-meta-row"><span class="sm-panel-meta-k">' + esc(row[0]) + '</span>' +
+        '<span class="sm-panel-meta-v">' + row[1] + '</span>' +
+        '<span class="sm-badge ' + row[2] + '">' + (row[2] === 'ok' ? '正常' : (row[2] === 'warn' ? '待修复' : '异常')) + '</span></div>';
+    }).join('') + '</div>';
+    var checksHTML = checks.length ? '<div class="sm-panel-check-list">' + checks.map(function (check) {
+      var level = check.level === 'risk' ? 'err' : (check.level === 'err' ? 'err' : (check.level === 'warn' ? 'warn' : 'ok'));
+      var mark = level === 'ok' ? '✓' : (level === 'warn' ? '!' : '✕');
+      return '<div class="sm-panel-check ' + level + '">' +
+        '<span class="ico">' + mark + '</span>' +
+        '<div class="sm-panel-check-main"><div class="sm-panel-check-title">' + esc(check.title || check.id || '') + '</div>' +
+        (check.detail ? '<div class="sm-panel-check-detail">' + esc(check.detail) + '</div>' : '') +
+        (level !== 'ok' && check.fix ? '<div class="sm-panel-check-fix">修复建议：' + esc(check.fix) + '</div>' : '') +
+        '</div></div>';
+    }).join('') + '</div>' : '';
+    var scoreHTML = p.score == null ? '' : '<span class="sm-badge ' + (p.score >= 100 ? 'ok' : (p.score >= 80 ? 'warn' : 'err')) + '">自检 ' + esc(p.score) + ' 分</span>';
+    return '<div class="sm-card"><div class="sm-card-head">' + UI.icon('plug', 15) + '面板集成' +
+      '<span class="sm-card-sub">面板原生「数据库」功能</span><span class="sm-spacer"></span>' + scoreHTML + UI.badge(overallText, overallKind) +
+      (overallKind !== 'ok' ? '<button class="sm-btn xs" data-act="panelRepair" title="写入 version.pl、启动脚本与面板凭据">' + UI.icon('wrench', 12) + '一键修复</button>' : '') +
+      '</div><div class="sm-card-body">' + metaHTML + checksHTML +
+      (overallKind === 'ok' ? '<div class="sm-info-box" style="margin-top:10px">面板原生「数据库」页已可直接管理本实例：启动、建库、删库都会与本插件同步。</div>' : '') +
+      '</div></div>';
+  }
+
+  function overviewHealthHTML(health) {
+    health = health || { score: 100, level: 'ok', alerts: [] };
+    var levelText = { ok: '健康', warn: '需要关注', risk: '存在风险', idle: '未安装' }[health.level] || '正常';
+    var levelKind = { ok: 'ok', warn: 'warn', risk: 'err', idle: 'muted' }[health.level] || 'ok';
+    var alerts = (health.alerts || []).map(function (alert) {
+      var kind = alert.level === 'risk' ? 'risk' : (alert.level === 'warn' ? 'warn' : (alert.level === 'info' ? 'info' : 'ok'));
+      var fix = alert.fix == null ? '' : String(alert.fix).trim();
+      var fixHtml = '';
+      if (fix) {
+        if (/^(install|upgrade:[^\s]+|service:[^\s]+|config:[^\s]+)$/.test(fix)) {
+          fixHtml = '<div class="sm-alert-actions"><button class="sm-btn xs" data-act="alertFix" data-fix="' + esc(fix) + '">去处理</button></div>';
+        } else {
+          fixHtml = '<div class="sm-alert-fix">建议：' + esc(fix) + '</div>';
+        }
+      }
+      return '<div class="sm-alert ' + kind + '"><span class="sm-alert-bar"></span><div class="sm-alert-main">' +
+        '<div class="sm-alert-title">' + esc(alert.title) + '</div>' +
+        '<div class="sm-alert-detail">' + esc(alert.detail || '') + '</div>' + fixHtml + '</div></div>';
+    }).join('');
+    if (!alerts) alerts = '<div class="sm-alert ok"><span class="sm-alert-bar"></span><div class="sm-alert-main"><div class="sm-alert-title">未发现异常</div><div class="sm-alert-detail">实例服务、配置与面板集成检查均正常。</div></div></div>';
+    return '<div class="sm-card"><div class="sm-card-head">' + UI.icon('shield', 15) + '健康检查' +
+      '<span class="sm-card-sub">/ 服务、配置、面板集成</span><span class="sm-spacer"></span>' + UI.badge(levelText, levelKind) + '</div>' +
+      '<div class="sm-card-body"><div class="sm-health">' +
+      '<div class="sm-health-ring"><div id="smHealthRing" class="sm-chart"></div></div>' +
+      '<div class="sm-health-side"><div class="sm-health-title"><span class="score">' + (health.score == null ? '--' : health.score) + '</span><span class="sm-muted">/ 100 · ' + levelText + '</span></div>' +
+      '<div class="sm-alert-list">' + alerts + '</div></div></div></div></div>';
+  }
+
+  function overviewJobsHTML(jobs) {
+    var rows = jobs.length ? jobs.map(function (job) {
+      return '<div class="sm-installed-row"><div style="min-width:0;flex:1"><div class="sm-ellipsis" style="font-weight:500">' + esc(job.title || job.job_id) + '</div>' +
+        '<div class="sm-muted" style="font-size:10.5px">' + fmtTime(job.created_at) + ' · ' + esc(job.ver || '--') + '</div></div>' +
+        '<div style="width:90px">' + UI.jobStatus(job.status) + '</div></div>';
+    }).join('') : '<div class="sm-muted sm-small">暂无任务</div>';
+    return card('最近任务', rows + '<div class="sm-row" style="margin-top:10px"><button class="sm-btn xs" data-act="jobs">打开任务中心</button>' +
+      '<span class="sm-hint">安装、备份、恢复等长任务都在这里跟踪</span></div>', '<span class="sm-card-sub">最近 5 条</span>');
+  }
+
+  function overviewCollectorHTML(observer) {
+    observer = observer || {};
+    return card('采集器', '<div class="sm-row" style="margin-bottom:6px">' + (observer.running ? UI.pill('运行中', 'ok') : UI.pill('未运行', 'err')) +
+      '<span class="sm-hint">独立进程，与面板解耦</span></div>' +
+      UI.kv('进程 PID', String(observer.pid || '--'), true) +
+      UI.kv('最近采样', fmtAgo(observer.last_sample)) +
+      UI.kv('采样间隔', (observer.interval || '--') + ' 秒') +
+      UI.kv('样本数', fmtNum(observer.points)) +
+      '<div class="sm-row" style="margin-top:8px"><button class="sm-btn xs" data-act="gotoMonitor">查看监控</button></div>',
+      '<span class="sm-card-sub">observer</span>');
+  }
+
   Views.overview = {
     needsVersion: false,
     load: function () {
-      return req('get_overview').then(function (result) {
-        var data = need(result, '概览数据');
+      return Promise.all([req('get_overview'), req('panel_status')]).then(function (results) {
+        var data = need(results[0], '概览数据');
         state.data.overview = data;
+        if (results[1].ok) {
+          state.data.panel = results[1].data;
+          state.data.panelError = null;
+        } else {
+          state.data.panel = null;
+          state.data.panelError = results[1].error;
+        }
         syncVersionsFrom(data);
       });
     },
     render: function () {
       var data = state.data.overview || {};
-      var versions = data.versions || [];
-      var health = data.health || { score: 100, level: 'ok', alerts: [] };
-      var summary = data.summary || {};
-      var jobs = data.jobs || [];
-      var observer = data.observer || {};
-      var totalSize = versions.reduce(function (sum, v) { return sum + (Number(v.size) || 0); }, 0);
-      var html = '<div class="sm-view">';
-      html += '<div class="sm-grid cols-4">' +
-        '<div class="sm-card"><div class="sm-card-body"><div class="sm-stat-label">已安装版本</div><div class="sm-stat">' + (data.count || versions.length) + '<span class="unit">个</span></div><div class="sm-stat-sub">数据目录共 ' + fmtBytes(totalSize) + '</div></div></div>' +
-        '<div class="sm-card"><div class="sm-card-body"><div class="sm-stat-label">运行中实例</div><div class="sm-stat">' + (data.running || 0) + '<span class="unit">个</span></div><div class="sm-stat-sub">端口 ' + versions.filter(function (v) { return v.status === 'running'; }).map(function (v) { return v.port; }).join(' / ') + '</div></div></div>' +
-        '<div class="sm-card"><div class="sm-card-body"><div class="sm-stat-label">任务</div><div class="sm-stat">' + (summary.running || 0) + '<span class="unit">进行中</span></div><div class="sm-stat-sub">累计 ' + (summary.total || 0) + ' 个 · 失败 ' + (summary.failed || 0) + ' 个</div></div></div>' +
-        '<div class="sm-card"><div class="sm-card-body"><div class="sm-stat-label">采集器</div><div class="sm-stat">' + (observer.running ? '运行中' : '未运行') + '</div><div class="sm-stat-sub">最近采样 ' + fmtAgo(observer.last_sample) + ' · PID ' + (observer.pid || '--') + '</div></div></div>' +
+      var info = data.instance || (data.versions || [])[0] || null;
+      var health = data.health || { score: 100, level: info ? 'ok' : 'idle', alerts: [] };
+      return '<div class="sm-view">' +
+        overviewInstanceHTML(info) +
+        '<div class="sm-overview-grid">' + panelIntegrationHTML() + overviewHealthHTML(health) + '</div>' +
+        '<div class="sm-grid cols-2">' + overviewJobsHTML(data.jobs || []) + overviewCollectorHTML(data.observer || {}) + '</div>' +
         '</div>';
-      var levelText = { ok: '健康', warn: '需要关注', risk: '存在风险', idle: '未安装' }[health.level] || '正常';
-      var levelKind = { ok: 'ok', warn: 'warn', risk: 'err', idle: 'muted' }[health.level] || 'ok';
-      var alerts = (health.alerts || []).map(function (alert) {
-        var kind = alert.level === 'risk' ? 'risk' : (alert.level === 'warn' ? 'warn' : (alert.level === 'info' ? 'info' : 'ok'));
-        var fix = alert.fix == null ? '' : String(alert.fix).trim();
-        var fixHtml = '';
-        if (fix) {
-          if (/^(install|upgrade:[^\s]+|service:[^\s]+|config:[^\s]+)$/.test(fix)) {
-            fixHtml = '<div class="sm-alert-actions"><button class="sm-btn xs" data-act="alertFix" data-fix="' + esc(fix) + '">去处理</button></div>';
-          } else {
-            fixHtml = '<div class="sm-alert-fix">建议：' + esc(fix) + '</div>';
-          }
-        }
-        return '<div class="sm-alert ' + kind + '"><span class="sm-alert-bar"></span><div class="sm-alert-main">' +
-          '<div class="sm-alert-title">' + esc(alert.title) + '</div>' +
-          '<div class="sm-alert-detail">' + esc(alert.detail || '') + '</div>' +
-          fixHtml +
-          '</div></div>';
-      }).join('');
-      if (!alerts) alerts = '<div class="sm-alert ok"><span class="sm-alert-bar"></span><div class="sm-alert-main"><div class="sm-alert-title">未发现异常</div><div class="sm-alert-detail">所有实例的服务状态、配置与备份检查均正常。</div></div></div>';
-      html += '<div class="sm-card"><div class="sm-card-head">健康检查<span class="sm-card-sub">/ 自动汇总服务、配置、版本生命周期</span><span class="sm-spacer"></span>' + UI.badge(levelText, levelKind) + '</div>' +
-        '<div class="sm-card-body"><div class="sm-health">' +
-        '<div class="sm-health-ring"><div id="smHealthRing" class="sm-chart"></div></div>' +
-        '<div class="sm-health-side"><div class="sm-health-title"><span class="score">' + (health.score == null ? '--' : health.score) + '</span><span class="sm-muted">/ 100 · ' + levelText + '</span></div>' +
-        '<div class="sm-alert-list">' + alerts + '</div></div></div></div></div>';
-      if (!versions.length) {
-        html += emptyCard({
-          icon: UI.icon('database', 30),
-          title: '还没有安装任何 MySQL 版本',
-          text: '安装一个版本后，这里会显示健康分、版本矩阵、最近任务与采集器状态。',
-          actions: goInstallAction('去安装第一个版本')
-        });
-        return html + '</div>';
-      }
-      html += sectionTitle('已安装版本');
-      html += '<div class="sm-ver-cards">' + versions.map(function (v) {
-        var active = v.v === state.current;
-        var badges = '';
-        var plannedEol = String(v.eol || '').trim();
-        if (v.lts === true) badges += '<span title="' + (plannedEol ? '计划 EOL ' + esc(plannedEol) : 'LTS 长期支持版本') + '">' + UI.pill('LTS', 'info') + '</span>';
-        if (v.is_eol === true) badges += '<span title="' + (plannedEol ? 'EOL 日期：' + esc(plannedEol) : '已停止维护') + '">' + UI.pill('EOL', 'err') + '</span>';
-        if (v.incomplete) badges += UI.pill('安装未完成', 'warn');
-        badges += v.status === 'installing' ? UI.pill('安装中', 'warn') : statusTag(v.status === 'running');
-        return '<div class="sm-ver-card' + (active ? ' active' : '') + '" data-act="selectVersion" data-ver="' + esc(v.v) + '" role="button" tabindex="0">' +
-          '<div class="sm-ver-top"><div><div class="sm-ver-name">' + esc(v.patch || v.v) + '</div>' +
-          '<div class="sm-ver-line">' + esc(v.series || '') + ' 版本线 · ' + (v.origin === 'source' ? '源码构建' : '官方二进制') + '</div></div>' +
-          '<div class="sm-ver-badges">' + badges + '</div></div>' +
-          '<div class="sm-ver-stats">' +
-          '<div class="sm-ver-stat"><b>' + (v.port || '--') + '</b><span>端口</span></div>' +
-          '<div class="sm-ver-stat"><b>' + (v.dbs == null ? '--' : v.dbs) + '</b><span>数据库</span></div>' +
-          '<div class="sm-ver-stat"><b>' + (v.users == null ? '--' : v.users) + '</b><span>用户</span></div>' +
-          '<div class="sm-ver-stat"><b>' + fmtBytes(v.size) + '</b><span>数据目录</span></div>' +
-          '</div>' +
-          '<div class="sm-ver-foot"><span>' + (v.status === 'running' ? '已运行 ' + fmtDuration(v.uptime) : '未启动') + '</span><span class="sm-spacer"></span>' +
-          '<button class="sm-btn xs" data-act="gotoService" data-ver="' + esc(v.v) + '">服务</button>' +
-          '<button class="sm-btn xs" data-act="gotoConfig" data-ver="' + esc(v.v) + '">配置</button></div>' +
-          '</div>';
-      }).join('') + '</div>';
-      html += '<div class="sm-grid cols-2">';
-      html += card('最近任务', (jobs.length ? jobs.map(function (job) {
-        return '<div class="sm-installed-row"><div style="min-width:0;flex:1"><div class="sm-ellipsis" style="font-weight:500">' + esc(job.title || job.job_id) + '</div>' +
-          '<div class="sm-muted" style="font-size:10.5px">' + fmtTime(job.created_at) + ' · ' + esc(job.ver || '--') + '</div></div>' +
-          '<div style="width:90px">' + UI.jobStatus(job.status) + '</div></div>';
-      }).join('') : '<div class="sm-muted sm-small">暂无任务</div>'), '<button class="sm-btn xs" data-act="jobs">任务中心</button>');
-      html += card('采集器状态', (function () {
-        return '<div class="sm-row" style="margin-bottom:6px">' + (observer.running ? UI.pill('运行中', 'ok') : UI.pill('未运行', 'err')) +
-          '<span class="sm-hint">独立进程，与面板解耦</span></div>' +
-          UI.kv('进程 PID', String(observer.pid || '--'), true) +
-          UI.kv('最近采样', fmtAgo(observer.last_sample)) +
-          UI.kv('数据保留', '由采集器配置决定') +
-          '<div class="sm-row" style="margin-top:8px"><button class="sm-btn xs" data-act="gotoMonitor">查看监控</button></div>';
-      })(), '');
-      html += '</div></div>';
-      return html;
     },
     afterRender: function () {
       var health = (state.data.overview && state.data.overview.health) || {};
@@ -2881,138 +3407,227 @@
       }
     }
   };
-  // ---------------------------------------------------------------- 安装
+  // ---------------------------------------------------------------- 安装（单实例向导 / 实例管理）
   function installData() {
     return state.data.install || {};
   }
   function releaseSeries(seriesId) {
-    var data = installData();
-    var list = (data.releases && data.releases.series) || [];
+    var list = (installData().releases && installData().releases.series) || [];
     for (var i = 0; i < list.length; i++) if (list[i].series === seriesId) return list[i];
     return null;
   }
-  function releaseSeriesList() {
-    var data = installData();
-    var list = ((data.releases && data.releases.series) || []).slice();
-    list.sort(function (a, b) {
-      var ia = SERIES_ORDER.indexOf(a.series);
-      var ib = SERIES_ORDER.indexOf(b.series);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
-    return list;
+  function installedInstance() {
+    var list = (installData().versions && installData().versions.length) ? installData().versions : (state.versions || []);
+    return list[0] || null;
   }
-  function installedVersions() {
-    return (installData().versions || []).map(function (v) { return v.v; });
+  function targetPatch() {
+    var rel = releaseSeries('8.4');
+    return (rel && rel.latest) || '8.4.13';
   }
-  function chooseInstallDefaults() {
-    var inst = state.install;
-    var seriesList = releaseSeriesList();
-    if (!seriesList.length) return;
-    var installed = installedVersions();
-    var current = releaseSeries(inst.series);
-    var missing = false;
-    if (current) {
-      missing = (current.patches || []).some(function (patch) { return installed.indexOf(patch.patch) < 0; });
-    }
-    if (!current || !missing) {
-      var preferred = null;
-      var fallback = null;
-      seriesList.forEach(function (item) {
-        if (!fallback) fallback = item;
-        var hasFree = (item.patches || []).some(function (patch) { return installed.indexOf(patch.patch) < 0; });
-        if (hasFree && !preferred && item.series === '8.4') preferred = item;
-      });
-      if (!preferred) {
-        seriesList.forEach(function (item) {
-          if (preferred) return;
-          var hasFree = (item.patches || []).some(function (patch) { return installed.indexOf(patch.patch) < 0; });
-          if (hasFree) preferred = item;
-        });
-      }
-      inst.series = (preferred || fallback).series;
-      current = preferred || fallback;
-    }
-    var patches = current ? current.patches || [] : [];
-    var patchExists = patches.some(function (p) { return p.patch === inst.patch; });
-    if (!patchExists) {
-      var free = null;
-      patches.forEach(function (p) { if (!free && installed.indexOf(p.patch) < 0) free = p; });
-      inst.patch = (free || patches[0] || {}).patch || '';
-    }
-    var methods = installData().methods || [];
-    if (inst.method && !methods.some(function (m) { return m.id === inst.method; })) {
-      inst.method = methods[0] ? methods[0].id : 'binary';
-    }
-    if (!inst.method) inst.method = methods[0] ? methods[0].id : 'binary';
-    inst.check = null;
-    inst.checkError = null;
-    inst.touched = inst.touched || {};
+  function fixedTarget() {
+    return {
+      series: '8.4', patch: targetPatch(),
+      basedir: '/www/server/mysql', datadir: '/www/server/data',
+      socket: '/tmp/mysql.sock', port: 3306,
+      cnf: '/etc/my.cnf', initd: '/etc/init.d/mysqld'
+    };
   }
 
-  function planToFormDefaults(plan) {
-    if (!plan) return;
-    var form = state.install.form;
-    var touched = state.install.touched || {};
-    if (!touched.port && !form.port) form.port = plan.port;
-    if (!touched.datadir && !form.datadir) form.datadir = plan.datadir;
-    if (!touched.basedir && !form.basedir) form.basedir = plan.basedir;
-    var port = $('#smInstPort');
-    if (port && !touched.port) port.value = form.port;
-    var datadir = $('#smInstDatadir');
-    if (datadir && !touched.datadir) datadir.value = form.datadir;
-    var basedir = $('#smInstBasedir');
-    if (basedir && !touched.basedir) basedir.value = form.basedir;
+  function stepperHTML() {
+    var inst = state.install;
+    var step = 1;
+    if (inst.jobId) step = 3;
+    else if (inst.check || inst.checking || inst.checkError) step = 2;
+    var steps = ['版本与路径', '安装预检', '安装进度'];
+    return '<div class="sm-stepper">' + steps.map(function (label, index) {
+      var number = index + 1;
+      var cls = number < step ? 'done' : (number === step ? 'active' : '');
+      return (index ? '<span class="sm-step-sep">›</span>' : '') +
+        '<span class="sm-step ' + cls + '"><span class="n">' + number + '</span>' + esc(label) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function installTargetCard() {
+    var target = fixedTarget();
+    var rel = releaseSeries('8.4');
+    var patchMeta = null;
+    ((rel && rel.patches) || []).forEach(function (patch) { if (patch.patch === target.patch) patchMeta = patch; });
+    var supportEnd = (rel && rel.support_end) || '2032-04-30';
+    return '<div class="sm-target-card"><div class="sm-target-badge">8.4</div><div class="sm-target-main">' +
+      '<div class="sm-target-name">MySQL ' + esc(target.patch) + UI.pill('LTS · 长期支持', 'info') + UI.pill('唯一可选版本线', 'muted') + '</div>' +
+      '<div class="sm-target-meta">' + (patchMeta ? esc(patchMeta.date || '') + ' 发布 · 安装包 ' + fmtBytes(patchMeta.size) : '官方二进制安装包') + ' · 支持至 ' + esc(supportEnd) + '</div>' +
+      '<div class="sm-target-meta">8.0 / 9.7 / 26.x 不再提供安装入口：插件只管理一个接管面板标准路径的 8.4 LTS 实例。</div>' +
+      '</div></div>';
+  }
+
+  function installPathsHTML() {
+    var target = fixedTarget();
+    var items = [
+      ['basedir 安装目录', target.basedir],
+      ['datadir 数据目录', target.datadir],
+      ['socket', target.socket],
+      ['端口', String(target.port)],
+      ['配置文件', target.cnf],
+      ['服务脚本', target.initd]
+    ];
+    return '<div class="sm-path-grid">' + items.map(function (item) {
+      return '<div class="sm-path-item"><span class="k">' + esc(item[0]) + '</span><span class="v" title="' + esc(item[1]) + '">' + esc(item[1]) + '</span></div>';
+    }).join('') + '</div>' +
+      '<div class="sm-info-box" style="margin-top:10px">这些是面板硬编码的标准路径，安装后插件会接管它们，面板原生「数据库」功能即可直接使用。</div>';
   }
 
   function preflightHTML() {
     var inst = state.install;
-    if (inst.checking) return '<div class="sm-view-skel"><div class="sm-skeleton sm-sk-line" style="width:36%"></div><div class="sm-skeleton sm-sk-line"></div><div class="sm-skeleton sm-sk-line" style="width:72%"></div></div>';
-    if (inst.checkError) return UI.errorBox(inst.checkError, '安装预检失败') + '<div class="sm-row" style="margin-top:8px"><button class="sm-btn sm" data-act="installCheck">重新预检</button></div>';
+    if (inst.checking) {
+      return '<div class="sm-view-skel"><div class="sm-skeleton sm-sk-line" style="width:42%"></div><div class="sm-skeleton sm-sk-line"></div><div class="sm-skeleton sm-sk-line" style="width:72%"></div></div>';
+    }
+    if (inst.checkError) {
+      return UI.errorBox(inst.checkError, '安装预检失败') +
+        '<div class="sm-row" style="margin-top:8px"><button class="sm-btn sm" data-act="installCheck">' + UI.icon('refresh', 13) + '重新预检</button></div>';
+    }
     var check = inst.check;
-    if (!check) return '<div class="sm-muted sm-small">选择版本线与补丁后会自动运行预检。</div>';
-    var items = [];
-    (check.blockers || []).forEach(function (text) { items.push('<li class="bad"><span class="ico">!</span><span>' + esc(text) + '</span></li>'); });
-    (check.warnings || []).forEach(function (text) { items.push('<li class="warn"><span class="ico">!</span><span>' + esc(text) + '</span></li>'); });
+    if (!check) return '<div class="sm-hint">正在准备安装预检…</div>';
     var plan = check.plan || {};
-    var planHTML = '<div class="sm-plan-grid">' +
-      '<div class="sm-plan-item"><span>建议端口</span><b>' + esc(plan.port || '--') + '</b></div>' +
-      '<div class="sm-plan-item"><span>数据目录</span><b title="' + esc(plan.datadir || '') + '">' + esc(plan.datadir || '--') + '</b></div>' +
-      '<div class="sm-plan-item"><span>Socket</span><b title="' + esc(plan.socket || '') + '">' + esc(plan.socket || '--') + '</b></div>' +
-      '<div class="sm-plan-item"><span>磁盘可用</span><b>' + fmtBytes(plan.disk_free) + '</b></div>' +
-      '<div class="sm-plan-item"><span>需要空间</span><b>' + fmtBytes(plan.need_bytes) + '</b></div>' +
-      '<div class="sm-plan-item"><span>内存总量</span><b>' + fmtBytes((plan.memory || {}).total) + '</b></div>' +
-      '<div class="sm-plan-item"><span>可用内存</span><b>' + fmtBytes((plan.memory || {}).available) + '</b></div>' +
-      '<div class="sm-plan-item"><span>构建依赖</span><b>' + (plan.deps_ok ? '已就绪' : '缺失') + '</b></div>' +
-      '</div>';
+    var blockers = (check.blockers || []).map(function (text) {
+      return '<li class="bad"><span class="ico">!</span><span>' + esc(text) + '</span></li>';
+    }).join('');
+    var warnings = (check.warnings || []).map(function (text) {
+      return '<li class="warn"><span class="ico">!</span><span>' + esc(text) + '</span></li>';
+    }).join('');
+    var items = [
+      ['端口', plan.port || 3306],
+      ['数据目录', plan.datadir || '/www/server/data'],
+      ['Socket', plan.socket || '/tmp/mysql.sock'],
+      ['配置文件', plan.cnf || '/etc/my.cnf'],
+      ['磁盘可用', fmtBytes(plan.disk_free)],
+      ['需要空间', fmtBytes(plan.need_bytes || plan.download_size)],
+      ['可用内存', fmtBytes((plan.memory || {}).available)],
+      ['运行依赖', plan.deps_ok === false ? '缺失' : '已就绪']
+    ];
+    var itemsHTML = '<div class="sm-plan-grid">' + items.map(function (item) {
+      return '<div class="sm-plan-item"><span>' + esc(item[0]) + '</span><b title="' + esc(item[1]) + '">' + esc(item[1]) + '</b></div>';
+    }).join('') + '</div>';
     return '<div class="sm-preflight">' +
-      (check.ok ? '<div class="sm-info-box">预检通过，可以开始安装。</div>' : '<div class="sm-error-box">预检未通过，请先处理下列阻塞项。</div>') +
-      (items.length ? '<ul class="sm-check-list">' + items.join('') + '</ul>' : '') +
-      planHTML +
+      (check.ok
+        ? '<div class="sm-info-box">预检通过。安装会下载约 ' + fmtBytes(plan.download_size || plan.need_bytes) + '，并接管面板标准路径。</div>'
+        : '<div class="sm-error-box">预检未通过，请先处理下列阻塞项。</div>') +
+      ((blockers || warnings) ? '<ul class="sm-check-list">' + blockers + warnings + '</ul>' : '') +
+      itemsHTML +
       '<div class="sm-row" style="flex-wrap:wrap">' +
       '<button class="sm-btn sm" data-act="installCheck">' + UI.icon('refresh', 13) + '重新预检</button>' +
       '<button class="sm-btn primary sm" data-act="installSubmit"' + (check.ok ? '' : ' disabled') + '>' +
-      UI.icon('download', 13) + (state.install.method === 'source' ? '开始源码构建' : '开始安装') + '</button>' +
-      '<span class="sm-hint">预检结果仅在本机执行，不会修改系统。</span></div></div>';
+      UI.icon('download', 13) + '开始安装 MySQL ' + esc(check.patch || targetPatch()) + '</button>' +
+      '<span class="sm-hint">预检只读，不会修改系统。</span></div></div>';
+  }
+
+  function installPasswordHTML() {
+    return '<div style="margin-top:14px;max-width:380px"><div class="sm-field"><label>root 初始密码（可选）</label>' +
+      '<input class="sm-input" type="password" id="smInstRootPassword" autocomplete="new-password" placeholder="留空则自动生成并写入面板凭据">' +
+      '<span class="sm-hint">至少 8 位；留空时由后端生成随机密码，并同步到面板 config.mysql_root。</span></div></div>';
+  }
+
+  function installJobsCard() {
+    var jobs = installData().jobs || [];
+    var rows = jobs.length ? jobs.slice(0, 5).map(function (job) {
+      return '<div class="sm-installed-row"><div style="min-width:0;flex:1"><div class="sm-ellipsis" style="font-weight:500">' + esc(job.title || job.job_id) + '</div>' +
+        '<div class="sm-muted" style="font-size:10.5px">' + fmtTime(job.created_at) + '</div></div><div>' + UI.jobStatus(job.status) + '</div></div>';
+    }).join('') : '<div class="sm-muted sm-small">暂无任务</div>';
+    return card('最近任务', rows, '<button class="sm-btn xs ghost" data-act="jobs">任务中心</button>');
+  }
+
+  function installWizardHTML() {
+    var inst = state.install;
+    var html = '<div class="sm-view">';
+    html += '<div class="sm-card"><div class="sm-card-body" style="padding:12px 14px"><div id="smInstallStepper">' + stepperHTML() + '</div></div></div>';
+    html += '<div class="sm-install-layout"><div class="sm-install-main">';
+    html += card('目标版本', installTargetCard(), '<span class="sm-card-sub">仅 8.4 LTS</span>');
+    html += card('安装位置（面板标准路径）', installPathsHTML(), '<span class="sm-card-sub">不可修改</span>');
+    html += card('安装预检', installPasswordHTML() + '<div class="sm-section-title" style="margin:14px 0 8px">预检结果</div><div id="smPreflight">' + preflightHTML() + '</div>', '<span class="sm-card-sub">只读检查</span>');
+    if (inst.jobId) html += '<div class="sm-section-title">安装进度</div><div id="smInstallJob"></div>';
+    html += '</div><div class="sm-install-side">';
+    html += card('安装后自动接管', '<div class="sm-manage-note">' +
+      '· 写入 <span class="sm-mono">/www/server/mysql/version.pl</span>，让面板识别 MySQL 版本<br>' +
+      '· 生成 <span class="sm-mono">/etc/init.d/mysqld</span>，面板「服务」可直接启停<br>' +
+      '· 同步面板 <span class="sm-mono">config.mysql_root</span>，面板「数据库」页可直接登录<br>' +
+      '· 保留 <span class="sm-mono">/etc/my.cnf</span>，面板检测到后不会覆盖</div>');
+    html += installJobsCard();
+    html += '</div></div></div>';
+    return html;
+  }
+
+  function installManageHTML() {
+    var info = installedInstance() || {};
+    var running = isRunning(info);
+    var stats = [
+      { label: '状态', value: running ? '运行中' : '已停止' },
+      { label: '端口', value: String(info.port || 3306) },
+      { label: 'Socket', value: info.socket || '/tmp/mysql.sock', mono: true },
+      { label: '安装目录', value: info.basedir || '/www/server/mysql', mono: true },
+      { label: '数据目录', value: info.datadir || '/www/server/data', mono: true },
+      { label: '数据量', value: fmtBytes(info.size) },
+      { label: '数据库', value: info.dbs == null ? '--' : String(info.dbs) },
+      { label: '运行时长', value: running ? fmtDuration(info.uptime) : '--' }
+    ];
+    var html = '<div class="sm-view">';
+    html += '<div class="sm-card sm-instance-card"><div class="sm-card-body">' +
+      '<div class="sm-instance-head">' +
+      '<span class="sm-status-orb' + (running ? '' : ' off') + '"></span>' +
+      '<div style="min-width:0"><div class="sm-instance-name">MySQL ' + esc(info.patch || info.v || '--') +
+      (info.lts ? UI.pill('LTS', 'info') : '') + UI.pill(running ? '运行中' : '已停止', running ? 'ok' : 'muted') + '</div>' +
+      '<div class="sm-instance-sub">单实例 · 面板标准路径 · ' + (info.origin === 'source' ? '源码构建' : '官方二进制') + '</div></div>' +
+      '<span class="sm-spacer"></span>' +
+      '<div class="sm-row" style="flex-wrap:wrap">' +
+      (running
+        ? '<button class="sm-btn sm" data-act="serviceAction" data-do="restart">' + UI.icon('refresh', 13) + '重启</button>' +
+          '<button class="sm-btn sm danger" data-act="serviceAction" data-do="stop">' + UI.icon('stop', 13) + '停止</button>'
+        : '<button class="sm-btn sm primary" data-act="serviceAction" data-do="start">' + UI.icon('play', 13) + '启动</button>') +
+      '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button>' +
+      '</div></div>' +
+      '<div class="sm-instance-stats">' + stats.map(function (stat) {
+        return '<div class="sm-instance-stat"><div class="label">' + esc(stat.label) + '</div>' +
+          '<div class="value' + (stat.mono ? ' mono' : '') + '" title="' + esc(stat.value) + '">' + esc(stat.value) + '</div></div>';
+      }).join('') + '</div></div></div>';
+    html += '<div class="sm-install-layout"><div class="sm-install-main">';
+    html += card('更换版本 / 卸载',
+      '<div class="sm-manage-note">单实例模式下一次只能安装一个 MySQL 版本。更换版本必须先卸载当前实例，再重新进入安装向导；数据目录默认保留。</div>' +
+      '<div class="sm-row" style="margin-top:12px;flex-wrap:wrap">' +
+      '<button class="sm-btn danger sm" data-act="uninstall" data-ver="' + esc(info.v || '') + '">' + UI.icon('trash', 13) + '卸载当前实例</button>' +
+      '<button class="sm-btn sm" data-act="gotoService">' + UI.icon('power', 13) + '服务管理</button>' +
+      '<button class="sm-btn sm ghost" data-act="gotoConfig">' + UI.icon('settings', 13) + '修改配置</button>' +
+      '</div>' +
+      '<div class="sm-hint" style="margin-top:8px">卸载会移除 /www/server/mysql、/etc/my.cnf、/etc/init.d/mysqld 与 version.pl；面板原生「数据库」功能会暂时不可用。</div>',
+      '<span class="sm-card-sub">需先卸载</span>');
+    html += card('面板接管信息', installPathsHTML(), '<span class="sm-card-sub">面板标准路径</span>');
+    html += '</div><div class="sm-install-side">';
+    html += installJobsCard();
+    html += card('单实例说明', '<div class="sm-manage-note">插件只管理一个实例，固定接管面板标准路径，因此：<br>· 面板「数据库」页可直接管理该实例；<br>· 已安装时需先卸载才能更换版本；<br>· 服务、备份、监控、日志都作用于这一实例。</div>');
+    html += '</div></div></div>';
+    return html;
   }
 
   function refreshPreflightBox() {
     var box = $('#smPreflight');
-    if (box) box.innerHTML = preflightHTML();
-    planToFormDefaults(state.install.check && state.install.check.plan);
+    if (box) {
+      box.innerHTML = preflightHTML();
+      UI.hydrate(box);
+    }
+    var stepper = $('#smInstallStepper');
+    if (stepper) stepper.innerHTML = stepperHTML();
   }
 
   function runInstallCheck() {
     var inst = state.install;
-    if (!inst.patch || !inst.series) return;
+    if (installedInstance()) { inst.check = null; inst.checking = false; return; }
     inst.checking = true;
     inst.checkError = null;
     var seq = ++inst.checkSeq;
     refreshPreflightBox();
-    api('install_check', { series: inst.series, patch: inst.patch, method: inst.method, port: inst.form.port || '' })
+    api('install_check', { series: '8.4', patch: targetPatch(), method: 'binary' })
       .then(function (data) {
         if (seq !== inst.checkSeq) return;
         inst.checking = false;
         inst.check = data;
+        inst.checkError = null;
         refreshPreflightBox();
       })
       .catch(function (error) {
@@ -3024,105 +3639,6 @@
       });
   }
 
-  function installSeriesCard(item) {
-    var inst = state.install;
-    var active = item.series === inst.series;
-    var badges = '';
-    if (item.lts) badges += UI.pill('LTS', 'info');
-    if (item.is_eol === true || item.policy === 'eol') badges += '<span title="' + (item.eol ? 'EOL 日期 ' + esc(item.eol) : '已停止维护') + '">' + UI.pill('EOL', 'err') + '</span>';
-    if (item.series === '26.10') badges += UI.pill('创新版', 'warn');
-    return '<div class="sm-series-card' + (active ? ' active' : '') + '" data-act="installSeries" data-series="' + esc(item.series) + '" role="button" tabindex="0">' +
-      '<div class="sm-series-badges">' + badges + '</div>' +
-      '<div class="sm-series-name">MySQL ' + esc(item.series) + '</div>' +
-      '<div class="sm-series-meta">最新 ' + esc(item.latest) + ' · 发布于 ' + esc(item.release_date || '--') + '</div>' +
-      '<div class="sm-series-meta">支持至 ' + esc(item.support_end || '--') + '</div>' +
-      '</div>';
-  }
-
-  function installPatchList() {
-    var rel = releaseSeries(state.install.series);
-    var patches = (rel && rel.patches) || [];
-    var installed = installedVersions();
-    if (!patches.length) {
-      return UI.empty({ title: '该版本线没有可用补丁', text: '请尝试刷新版本列表，或检查网络是否能访问 dev.mysql.com。', actions: '<button class="sm-btn sm" data-act="refreshReleases">刷新版本列表</button>' });
-    }
-    return '<div class="sm-patch-list">' + patches.map(function (patch) {
-      var active = patch.patch === state.install.patch;
-      var isInstalled = installed.indexOf(patch.patch) >= 0;
-      var latest = rel.latest === patch.patch;
-      return '<div class="sm-patch-row' + (active ? ' active' : '') + '" data-act="installPatch" data-patch="' + esc(patch.patch) + '" role="button" tabindex="0">' +
-        '<span class="sm-patch-name">' + esc(patch.patch) + '</span>' +
-        (latest ? UI.pill('最新', 'ok') : '') +
-        (isInstalled ? UI.pill('已安装', 'muted') : '') +
-        '<span class="sm-patch-meta">' + esc(patch.date || '--') + '<br>' + fmtBytes(patch.size) + '</span></div>';
-    }).join('') + '</div>';
-  }
-
-  function installMethodCards() {
-    var methods = installData().methods || [];
-    return '<div class="sm-method-grid">' + methods.map(function (method) {
-      var active = method.id === state.install.method;
-      return '<div class="sm-method-card' + (active ? ' active' : '') + '" data-act="installMethod" data-method="' + esc(method.id) + '" role="button" tabindex="0">' +
-        '<div class="sm-method-title">' + esc(method.title) + (active ? UI.pill('已选择', 'ok') : '') + '</div>' +
-        '<div class="sm-method-desc">' + esc(method.desc || '') + '</div>' +
-        '<div class="sm-method-meta"><span>下载源：' + esc(method.download || '--') + '</span><span>耗时：' + esc(method.time_hint || '--') + '</span></div>' +
-        '</div>';
-    }).join('') + '</div>';
-  }
-
-  function installFormHTML() {
-    var inst = state.install;
-    var form = inst.form;
-    var plan = (inst.check && inst.check.plan) || {};
-    var rows = '<div class="sm-form-grid">' +
-      '<div class="sm-field"><label>端口</label><input class="sm-input sm-mono" id="smInstPort" data-inst-field="port" value="' + esc(form.port || plan.port || '') + '" placeholder="' + esc(plan.port || '3306') + '"></div>' +
-      '<div class="sm-field"><label>数据目录</label><input class="sm-input sm-mono" id="smInstDatadir" data-inst-field="datadir" value="' + esc(form.datadir || plan.datadir || '') + '" placeholder="' + esc(plan.datadir || '/www/server/mysql/x.x.x/data') + '"></div>' +
-      '<div class="sm-field"><label>基础目录</label><input class="sm-input sm-mono" id="smInstBasedir" data-inst-field="basedir" value="' + esc(form.basedir || plan.basedir || '') + '" placeholder="' + esc(plan.basedir || '/www/server/mysql/x.x.x') + '"></div>';
-    if (inst.method === 'source') {
-      rows += '<div class="sm-field"><label>编译优化</label>' + selectHtml([
-        { value: 'default', label: '默认 -O2（兼容性最好）' },
-        { value: 'o3', label: '激进 -O3（推荐生产）' },
-        { value: 'native', label: '本机优化 -march=native（同机部署）' }
-      ], form.opt_profile || 'default', 'data-inst-field="opt_profile"') + '</div>' +
-        '<div class="sm-field span-2"><label>额外 CMake 参数</label><textarea class="sm-input sm-mono" data-inst-field="extra_cmake" placeholder="-DWITH_SSL=system -DWITH_ZLIB=bundled">' + esc(form.extra_cmake || '') + '</textarea></div>';
-    } else {
-      rows += '<div class="sm-field"><label>root 初始密码</label><input class="sm-input" type="password" data-inst-field="root_password" value="' + esc(form.root_password || '') + '" placeholder="留空则自动生成并写入数据目录"><span class="sm-hint">至少 8 位，建议含大小写与符号。</span></div>';
-    }
-    rows += '</div>';
-    return rows;
-  }
-
-  function installSideHTML() {
-    var data = installData();
-    var versions = data.versions || [];
-    var jobs = data.jobs || [];
-    var rows = versions.length ? versions.map(function (v) {
-      return '<div class="sm-installed-row"><div style="min-width:0;flex:1">' +
-        '<div class="sm-row" style="gap:6px"><span class="sm-strong">' + esc(v.v) + '</span>' + statusTag(v.status === 'running') + (v.is_eol === true ? UI.pill('EOL', 'err') : '') + '</div>' +
-        '<div class="sm-muted sm-small">端口 ' + (v.port || '--') + ' · 库 ' + (v.dbs == null ? '--' : v.dbs) + ' · ' + fmtBytes(v.size) + '</div></div>' +
-        '<button class="sm-btn xs danger" data-act="uninstall" data-ver="' + esc(v.v) + '">卸载</button></div>';
-    }).join('') : '<div class="sm-muted sm-small">尚未安装任何版本</div>';
-    var jobRows = jobs.length ? jobs.slice(0, 4).map(function (job) {
-      return '<div class="sm-installed-row"><div style="min-width:0;flex:1"><div class="sm-ellipsis sm-small">' + esc(job.title || job.job_id) + '</div>' +
-        '<div class="sm-muted" style="font-size:10.5px">' + fmtTime(job.created_at) + '</div></div>' + UI.jobStatus(job.status) + '</div>';
-    }).join('') : '<div class="sm-muted sm-small">暂无任务</div>';
-    return '<div class="sm-install-side">' +
-      card('已安装版本', rows, '<button class="sm-btn xs ghost" data-act="refresh">刷新</button>') +
-      card('最近任务', jobRows, '<button class="sm-btn xs ghost" data-act="jobs">任务中心</button>') +
-      card('说明', '<div class="sm-hint">安装采用一补丁一目录，统一放在 /www/server/mysql/&lt;patch&gt;。安装完成后到「服务」页启动实例；同一台机器可并存多个版本，端口自动避让。</div>') +
-      '</div>';
-  }
-
-  function stepperHTML() {
-    var steps = ['选择版本线', '选择补丁', '安装方式', '预检并安装'];
-    return '<div class="sm-stepper">' + steps.map(function (label, index) {
-      var stateCls = index < 3 ? 'done' : 'active';
-      if (index === 0 && !state.install.series) stateCls = 'active';
-      return (index ? '<span class="sm-step-sep">›</span>' : '') +
-        '<span class="sm-step ' + stateCls + '"><span class="n">' + (index + 1) + '</span>' + esc(label) + '</span>';
-    }).join('') + '</div>';
-  }
-
   Views.install = {
     needsVersion: false,
     load: function () {
@@ -3132,58 +3648,45 @@
         req('install_methods'),
         req('job_list', {})
       ]).then(function (results) {
-        var versions = need(results[0], '已装版本').versions || [];
-        var releases = need(results[1], '版本列表');
-        var methods = need(results[2], '安装方式').methods || [];
+        var versionData = results[0].ok ? results[0].data : {};
+        var versions = versionData.versions || [];
+        var releases = results[1].ok ? results[1].data : { series: [] };
+        var methods = results[2].ok ? results[2].data.methods || [] : [];
         var jobs = results[3].ok ? results[3].data.jobs || [] : [];
         state.data.install = { versions: versions, releases: releases, methods: methods, jobs: jobs };
-        state.install.jobRows = jobs;
-        syncVersionsFrom({ versions: versions });
-        chooseInstallDefaults();
+        state.install.patch = targetPatch();
+        syncVersionsFrom({ versions: versions, instance: versionData.instance || null, count: versionData.count });
+        if (installedInstance()) {
+          state.install.check = null;
+          state.install.checkError = null;
+          state.install.checking = false;
+        }
       });
     },
     render: function () {
-      var data = installData();
-      var inst = state.install;
-      var rel = releaseSeries(inst.series);
-      var html = '<div class="sm-view">';
-      html += '<div class="sm-card"><div class="sm-card-body" style="padding:10px 12px">' + stepperHTML() + '</div></div>';
-      html += '<div class="sm-install-grid"><div class="sm-install-main">';
-      html += card('版本线', '<div class="sm-series-grid">' + releaseSeriesList().map(installSeriesCard).join('') + '</div>',
-        '<span class="sm-card-sub">LTS 优先，EOL 版本不建议新装</span>');
-      html += card('补丁版本 <span class="sm-card-sub">MySQL ' + esc(inst.series) + '</span>',
-        installPatchList() + '<div class="sm-hint" style="margin-top:8px">' +
-        '已安装补丁会标注「已安装」；二进制安装包大小约 800MB，源码构建需要更多磁盘与时间。</div>',
-        '<button class="sm-btn xs ghost" data-act="refreshReleases">刷新官方版本</button>');
-      html += card('安装方式', installMethodCards(), '<span class="sm-card-sub">二进制快、源码可定制</span>');
-      html += card('安装参数与预检',
-        installFormHTML() +
-        '<div class="sm-section-title" style="margin:12px 0 8px">安装预检</div>' +
-        '<div id="smPreflight">' + preflightHTML() + '</div>');
-      html += '</div>' + installSideHTML() + '</div>';
-      if (inst.jobId) {
-        html += '<div class="sm-section-title">安装任务进度</div><div id="smInstallJob"></div>';
-      }
-      html += '</div>';
-      return html;
+      if (installedInstance()) return installManageHTML();
+      return installWizardHTML();
     },
     afterRender: function () {
       var inst = state.install;
       if (inst.jobId) {
         var box = $('#smInstallJob');
         if (box) {
-          mountJobPanel(box, inst.jobId, '安装 MySQL ' + inst.patch, function () {
+          mountJobPanel(box, inst.jobId, '安装 MySQL ' + (inst.patch || targetPatch()), function () {
             state.install.jobId = '';
             afterJobDone();
           });
         }
       }
-      if (!inst.check && !inst.checking && !inst.checkError) runInstallCheck();
+      if (!inst.jobId && !installedInstance() && !inst.check && !inst.checking && !inst.checkError) runInstallCheck();
     },
     onJobDone: function () {
       state.install.jobId = '';
       state.install.check = null;
-      if (state.tab === 'install') switchTab('install', { force: true });
+      state.install.checkError = null;
+      loadVersions().catch(function () {}).then(function () {
+        if (state.tab === 'install') switchTab('install', { force: true });
+      });
     }
   };
   // ---------------------------------------------------------------- 服务
@@ -3383,7 +3886,7 @@
       card('SQL 查询',
         '<div class="sm-form-grid" style="grid-template-columns:1fr 160px;margin-bottom:8px">' +
         '<div class="sm-field"><label>数据库</label>' + selectHtml(dbOptions, query.db, 'id="smSqlDb"') + '</div>' +
-        '<div class="sm-field"><label>最大返回行数</label><input class="sm-input" id="smSqlLimit" type="number" min="1" max="5000" value="' + esc(query.limit) + '"></div>' +
+        '<div class="sm-field"><label>最大返回行数</label><input class="sm-input" id="smSqlLimit" inputmode="numeric" placeholder="1-5000" value="' + esc(query.limit) + '"></div>' +
         '</div>' +
         '<div class="sm-field"><label>SQL</label><textarea class="sm-input sm-sql-editor" id="smSqlText" placeholder="SELECT * FROM app_prod.users LIMIT 100;">' + esc(query.sql) + '</textarea></div>' +
         '<div class="sm-row" style="margin-top:8px"><button class="sm-btn primary" data-act="dbQueryRun">' + UI.icon('play', 13) + (query.running ? '执行中…' : '执行') + '</button>' +
@@ -3496,7 +3999,7 @@
         '<div class="sm-field"><label>权限预设</label>' + selectHtml([{ value: '', label: '自定义' }].concat(presets.map(function (p) { return { value: p.id, label: p.title + '（' + p.privs.join(', ') + '）' }; })), '', 'id="smGrantPreset"') + '</div>' +
         '</div>' +
         '<div class="sm-priv-list" style="margin-bottom:10px">' + privileges.slice(0, 16).map(function (p, index) {
-          return '<label class="sm-check"><input type="checkbox" data-grant-priv="' + esc(p.name) + '" id="smGrantPriv' + index + '"><span class="small">' + esc(p.name) + '</span></label>';
+          return UI.checkbox({ attrs: 'data-grant-priv="' + esc(p.name) + '" id="smGrantPriv' + index + '"', label: '<span class="small">' + esc(p.name) + '</span>' });
         }).join('') + '</div>' +
         '<div class="sm-row"><button class="sm-btn sm primary" data-act="grantPrivs" data-user="' + esc(user) + '" data-host="' + esc(host) + '">授权</button>' +
         '<button class="sm-btn sm danger" data-act="revokePrivs" data-user="' + esc(user) + '" data-host="' + esc(host) + '">回收</button>' +
@@ -3533,7 +4036,7 @@
       var cat = catalog();
       var presets = cat.presets || [];
       var dbChecks = databases.length ? databases.map(function (db, index) {
-        return '<label class="sm-check"><input type="checkbox" data-newuser-db="' + esc(db.name) + '" id="smNewDb' + index + '"><span class="small mono">' + esc(db.name) + '</span></label>';
+        return UI.checkbox({ attrs: 'data-newuser-db="' + esc(db.name) + '" id="smNewDb' + index + '"', label: '<span class="small mono">' + esc(db.name) + '</span>' });
       }).join('') : '<div class="sm-hint">当前没有业务数据库，可在创建后再授权。</div>';
       var dialog = UI.modal({
         title: '新建数据库用户',
@@ -3699,9 +4202,9 @@
       var dialog = UI.modal({
         title: '备份计划',
         body: '<div class="sm-form-grid">' +
-          '<div class="sm-field"><label>启用计划</label><label class="sm-check"><input type="checkbox" id="smSchEnabled" ' + (schedule.enabled ? 'checked' : '') + '><span>每天自动备份</span></label></div>' +
+          '<div class="sm-field"><label>启用计划</label>' + UI.checkbox({ attrs: 'id="smSchEnabled"', checked: !!schedule.enabled, label: '每天自动备份' }) + '</div>' +
           '<div class="sm-field"><label>cron 表达式</label><input class="sm-input sm-mono" id="smSchCron" value="' + esc(schedule.cron || '30 3 * * *') + '"><span class="sm-inline-msg" id="smSchCronMsg"></span></div>' +
-          '<div class="sm-field"><label>保留份数</label><input class="sm-input" type="number" min="1" max="365" id="smSchKeep" value="' + esc(schedule.keep || 7) + '"></div>' +
+          '<div class="sm-field"><label>保留份数</label><input class="sm-input" inputmode="numeric" id="smSchKeep" value="' + esc(schedule.keep || 7) + '"></div>' +
           '<div class="sm-field"><label>备份类型</label>' + selectHtml([{ value: 'logical', label: '逻辑备份（mysqldump）' }, { value: 'physical', label: '物理备份（xtrabackup）' }], schedule.type || 'logical', 'id="smSchType"') + '</div>' +
           '<div class="sm-field span-2"><label>备份范围</label>' + selectHtml([{ value: 'all', label: '所有数据库' }], 'all', 'id="smSchDatabases"') + '<span class="sm-hint">计划任务固定备份全部业务库；单库备份请使用「立即备份」。</span></div>' +
           '<div class="sm-field span-2"><span class="sm-hint">上次执行：' + (schedule.last_run ? fmtTs(schedule.last_run) : '从未') + ' · 下次执行：' + (schedule.next_run ? fmtTs(schedule.next_run) : '未排期') + '</span></div>' +
@@ -3735,7 +4238,7 @@
         '<div class="sm-warn-box" style="margin-top:10px">恢复会覆盖同名库的数据。若要恢复到新库，请填写目标库名并勾选「先删除目标库」以清空旧库。</div>' +
         '<div class="sm-form-grid" style="margin-top:10px">' +
         '<div class="sm-field"><label>目标库（可选）</label><input class="sm-input sm-mono" id="smRestoreDb" placeholder="留空则恢复到原库名"></div>' +
-        '<div class="sm-field"><label>恢复选项</label><label class="sm-check"><input type="checkbox" id="smRestoreDrop"><span>先删除目标库（不可恢复）</span></label></div>' +
+        '<div class="sm-field"><label>恢复选项</label>' + UI.checkbox({ attrs: 'id="smRestoreDrop"', label: '先删除目标库（不可恢复）' }) + '</div>' +
         '</div>',
       foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary danger" id="smRestoreSubmit">开始恢复</button>'
     });
@@ -3821,14 +4324,14 @@
         '<button class="' + (selectedType === 'physical' ? 'active' : '') + '" data-act="backupType" data-type="physical">物理备份</button></div>' +
         '<span class="sm-hint">逻辑备份可单库恢复；物理备份速度快、要求 InnoDB。</span></div>' +
         '<div class="sm-field" style="margin-bottom:10px"><label>备份范围</label>' +
-        '<label class="sm-check"><input type="checkbox" id="smBackupAll" checked><span>所有数据库</span></label>' +
+        UI.checkbox({ attrs: 'id="smBackupAll"', checked: true, label: '所有数据库' }) +
         '<div class="sm-check-row" id="smBackupDbs" style="margin-top:4px;max-height:140px;overflow:auto">' +
         (dbs.filter(function (db) { return !db.system; }).map(function (db) {
-          return '<label class="sm-check"><input type="checkbox" data-backup-db="' + esc(db.name) + '" disabled><span class="small mono">' + esc(db.name) + '</span></label>';
+          return UI.checkbox({ attrs: 'data-backup-db="' + esc(db.name) + '"', disabled: true, label: '<span class="small mono">' + esc(db.name) + '</span>' });
         }).join('') || '<span class="sm-hint">没有可选业务库</span>') + '</div></div>' +
         '<div class="sm-field" style="margin-bottom:10px"><label>备注</label><input class="sm-input" id="smBackupNote" placeholder="例如：上线前手动备份"></div>' +
-        '<div class="sm-row" style="margin-bottom:10px;flex-wrap:wrap"><label class="sm-check"><input type="checkbox" id="smBackupCompress" checked><span>压缩（gzip）</span></label>' +
-        '<label class="sm-check"><input type="checkbox" id="smBackupLock"><span>锁表一致性快照</span></label></div>' +
+        '<div class="sm-row" style="margin-bottom:10px;flex-wrap:wrap">' + UI.checkbox({ attrs: 'id="smBackupCompress"', checked: true, label: '压缩（gzip）' }) +
+        UI.checkbox({ attrs: 'id="smBackupLock"', label: '锁表一致性快照' }) + '</div>' +
         '<div class="sm-hint" style="margin-bottom:10px">默认计划：' + esc(defaults.cron || '--') + ' · 保留 ' + esc(defaults.keep || 7) + ' 份 · 自动清理 ' + esc(defaults.retention_days || 30) + ' 天</div>' +
         '<button class="sm-btn primary" style="width:100%" data-act="backupStart">' + UI.icon('backup', 13) + '立即备份</button>',
         '<span class="sm-card-sub">' + fmtBytes((policy.limits || {}).free_bytes) + ' 可用</span>') +
@@ -4321,7 +4824,7 @@
       if (hit) {
         charts.hit = SMCharts.line(hit, {
           labels: labels, height: 140, yMin: 90, yMax: 100,
-          series: [{ name: '命中率', values: points.map(function (p) { return (Number(p.hit_rate) || 0) * 100; }), color: '#7c3aed' }],
+          series: [{ name: '命中率', values: points.map(function (p) { var h = Number(p.hit_rate) || 0; return h > 0 && h <= 1 ? h * 100 : h; }), color: '#7c3aed' }],
           yFormat: function (v) { return Number(v).toFixed(0) + '%'; },
           valueFormat: function (v) { return Number(v).toFixed(2) + '%'; }
         });
@@ -4398,23 +4901,58 @@
     }).join('\n');
   }
   function logFilesHTML() {
-    var files = (logData().files || []);
+    var files = (logData().files || []).filter(function (file) { return file.kind !== 'binlog'; });
     var groups = {};
     files.forEach(function (file) {
       groups[file.kind] = groups[file.kind] || [];
       groups[file.kind].push(file);
     });
-    var order = ['error', 'slow', 'general', 'binlog'];
-    return order.filter(function (kind) { return groups[kind]; }).map(function (kind) {
+    var order = ['error', 'slow', 'general'];
+    var html = order.filter(function (kind) { return groups[kind]; }).map(function (kind) {
       return '<div class="sm-section-title" style="margin:4px 0 2px">' + esc(logKindLabel(kind)) + '</div>' +
         groups[kind].map(function (file) {
-          var active = state.log.kind === kind && (!state.log.file || state.log.file === file.path || kind !== 'binlog');
+          var active = state.log.kind === kind && (!state.log.file || state.log.file === file.path);
           return '<button class="sm-log-file' + (active ? ' active' : '') + '" data-act="logKind" data-kind="' + esc(kind) + '" data-path="' + esc(file.path) + '">' +
             '<span class="kind">' + esc(file.path.split('/').pop()) + (file.exists ? '' : ' ' + UI.pill('不存在', 'muted')) + '</span>' +
             '<span class="path">' + esc(file.path) + '</span>' +
             '<span class="meta">' + (file.exists ? fmtBytes(file.size) + ' · ' + fmtAgo(file.mtime) : '文件不存在') + '</span></button>';
         }).join('');
-    }).join('') || '<div class="sm-muted sm-small">没有可用的日志文件</div>';
+    }).join('');
+    html += binlogListHTML();
+    return html || '<div class="sm-muted sm-small">没有可用的日志文件</div>';
+  }
+
+  // 侧栏 binlog 列表：只显示文件名 + 大小（后端 binlogs[] 为 {name,size}），点击查看 mysqlbinlog 命令
+  function binlogListHTML() {
+    var binlogs = logData().binlogs || [];
+    if (!binlogs.length) return '';
+    var dir = logData().dir || '/www/server/data';
+    return '<div class="sm-section-title" style="margin:10px 0 2px">二进制日志（binlog）</div><div class="sm-binlog-list">' +
+      binlogs.map(function (binlog) {
+        var name = binlog.name || String(binlog.path || '').split('/').pop();
+        var path = binlog.path || (dir.replace(/\/$/, '') + '/' + name);
+        return '<button class="sm-binlog-row" data-act="binlogInfo" data-name="' + esc(name) + '" data-path="' + esc(path) + '" title="' + esc(path) + '">' +
+          '<span class="sm-binlog-name">' + esc(name) + '</span>' +
+          '<span class="sm-binlog-meta">' + fmtBytes(binlog.size) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="sm-binlog-hint">binlog 是二进制格式，请使用 <span class="sm-mono">mysqlbinlog</span> 查看。</div>';
+  }
+
+  function openBinlogInfo(path, name) {
+    var dir = logData().dir || '/www/server/data';
+    var file = name || String(path || '').split('/').pop();
+    var full = path || (dir.replace(/\/$/, '') + '/' + file);
+    var command = 'mysqlbinlog ' + full + ' | less';
+    var dialog = UI.modal({
+      title: 'binlog · ' + file,
+      body: UI.kv('文件', esc(file), true) +
+        UI.kv('路径', esc(full), true) +
+        '<div class="sm-info-box" style="margin-top:10px">binlog 记录所有数据变更（ROW 格式），用于时间点恢复与主从复制。请使用 mysqlbinlog 解析查看。</div>' +
+        '<div class="sm-section-title" style="margin:12px 0 6px">查看命令</div>' +
+        '<pre class="sm-code" id="smBinlogCmd">' + esc(command) + '</pre>',
+      foot: '<button class="sm-btn" data-close>关闭</button><button class="sm-btn primary" id="smBinlogCopy">' + UI.icon('copy', 13) + '复制命令</button>'
+    });
+    dialog.q('#smBinlogCopy').addEventListener('click', function () { copyText(command); });
   }
   function logToolbarHTML() {
     var lines = [100, 200, 500, 1000].map(function (count) {
@@ -4423,7 +4961,7 @@
     return '<div class="sm-log-toolbar">' +
       '<span class="sm-strong">' + esc(logKindLabel(state.log.kind)) + '</span>' +
       selectHtml(lines, String(state.log.lines), 'id="smLogLines"') +
-      '<label class="sm-check"><input type="checkbox" id="smLogAuto" ' + (state.log.autoScroll ? 'checked' : '') + '><span class="small">自动滚动到底部</span></label>' +
+      UI.checkbox({ attrs: 'id="smLogAuto"', checked: !!state.log.autoScroll, label: '<span class="small">自动滚动到底部</span>' }) +
       '<div class="sm-search"><input class="sm-input" id="smLogQuery" data-log-query placeholder="高亮关键词" value="' + esc(state.log.query) + '"></div>' +
       '<span class="sm-spacer"></span>' +
       '<button class="sm-btn sm ghost" data-act="logRefresh">' + UI.icon('refresh', 13) + '刷新</button></div>';
@@ -4469,8 +5007,16 @@
         req('logs_tail', { ver: ver, kind: state.log.kind, lines: state.log.lines })
       ]).then(function (results) {
         var files = need(results[0], '日志文件列表');
+        var binlogs = files.binlogs || [];
+        if (!binlogs.length) {
+          // 兼容旧后端：files[] 里 kind=binlog 的条目
+          binlogs = (files.files || []).filter(function (file) { return file.kind === 'binlog'; }).map(function (file) {
+            return { name: String(file.path || '').split('/').pop(), size: file.size, path: file.path };
+          });
+        }
         state.data.log = {
           files: files.files || [],
+          binlogs: binlogs,
           dir: files.dir || '',
           tail: results[1].ok ? results[1].data : { lines: [], path: '' },
           tailError: results[1].ok ? null : results[1].error
@@ -4548,14 +5094,15 @@
         body: '<div class="sm-info-box">' + warningsHtml + '</div>' +
           '<div class="sm-section-title" style="margin:12px 0 4px">将删除</div>' + artifacts +
           '<div class="sm-section-title" style="margin:12px 0 4px">默认保留</div>' + protect +
-          '<label class="sm-check" style="margin-top:10px"><input type="checkbox" id="smUninstallDrop"><span>同时删除数据目录（不可恢复）</span></label>' +
+          '<div style="margin-top:10px">' + UI.checkbox({ attrs: 'id="smUninstallDrop"', label: '同时删除数据目录（不可恢复）' }) + '</div>' +
           '<div class="sm-field" style="margin-top:10px"><label>输入 ' + esc(ver) + ' 确认卸载</label><input class="sm-input sm-mono" id="smUninstallConfirm" placeholder="' + esc(ver) + '"></div>',
         foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary danger" id="smUninstallDo">停用并卸载</button>'
       });
       dialog.q('#smUninstallDo').addEventListener('click', function () {
         var confirm = (dialog.q('#smUninstallConfirm').value || '').trim();
         var dropData = dialog.q('#smUninstallDrop').checked;
-        api('uninstall_version', { ver: ver, confirm: confirm, drop_data: dropData ? '1' : '0' }).then(function (result) {
+        if (confirm !== ver) { UI.toast('请输入版本号 ' + ver + ' 确认卸载', 'warn'); return; }
+        api('uninstall_version', { ver: ver, confirm: '1', drop_data: dropData ? '1' : '0' }).then(function (result) {
           dialog.close();
           UI.toast('已卸载 MySQL ' + ver + '（清理 ' + ((result.removed || []).length) + ' 项）', 'ok');
           state.install.check = null;
@@ -4570,37 +5117,35 @@
     var check = inst.check;
     if (!check || !check.ok) { UI.toast('请先通过安装预检', 'warn'); return; }
     var plan = check.plan || {};
-    var form = inst.form;
-    var port = form.port || plan.port;
-    var datadir = form.datadir || plan.datadir;
-    var basedir = form.basedir || plan.basedir;
+    var target = fixedTarget();
+    var passwordEl = $('#smInstRootPassword');
+    var password = passwordEl ? passwordEl.value : '';
     var rows = [
-      ['版本', 'MySQL ' + inst.patch + '（' + inst.series + ' 版本线）'],
-      ['安装方式', inst.method === 'source' ? '源码构建' : '官方二进制'],
-      ['端口', String(port)],
-      ['数据目录', datadir]
-    ].map(function (row) { return '<div class="sm-kv"><span class="sm-kv-k">' + esc(row[0]) + '</span><span class="sm-kv-v mono">' + esc(row[1]) + '</span></div>'; }).join('');
+      ['版本', 'MySQL ' + (check.patch || target.patch) + '（8.4 LTS）'],
+      ['安装方式', '官方二进制'],
+      ['端口', String(plan.port || target.port)],
+      ['安装目录', plan.basedir || target.basedir],
+      ['数据目录', plan.datadir || target.datadir],
+      ['root 密码', password ? '已填写' : '自动生成并写入面板凭据']
+    ].map(function (row) {
+      return '<div class="sm-kv"><span class="sm-kv-k">' + esc(row[0]) + '</span><span class="sm-kv-v mono">' + esc(row[1]) + '</span></div>';
+    }).join('');
     UI.confirm({
-      title: '确认安装 MySQL ' + inst.patch,
+      title: '确认安装 MySQL ' + (check.patch || target.patch),
       html: rows,
-      note: '安装会下载约 800MB 安装包或拉取源码并编译，耗时取决于网络与 CPU；安装过程不影响已运行实例。',
-      okText: '开始安装',
+      note: '安装会下载约 ' + fmtBytes(plan.download_size || plan.need_bytes) + '，并接管面板标准路径（basedir、my.cnf、启动脚本、version.pl 与面板凭据）。安装期间面板原生「数据库」功能暂不可用。',
+      okText: '开始安装'
     }).then(function (ok) {
       if (!ok) return;
-      var call;
-      if (inst.method === 'source') {
-        call = api('build_start', {
-          series: inst.series, patch: inst.patch, port: port, datadir: datadir,
-          opt_profile: form.opt_profile || 'default', extra_cmake: form.extra_cmake || '', cmake_extra: form.extra_cmake || ''
-        });
-      } else {
-        call = api('install_start', {
-          series: inst.series, patch: inst.patch, method: 'binary', port: port,
-          datadir: datadir, basedir: basedir, root_password: form.root_password || ''
-        });
-      }
-      call.then(function (result) {
+      api('install_start', {
+        series: '8.4', patch: check.patch || target.patch, method: 'binary',
+        port: plan.port || target.port,
+        datadir: plan.datadir || target.datadir,
+        basedir: plan.basedir || target.basedir,
+        root_password: password
+      }).then(function (result) {
         inst.jobId = result.job_id;
+        inst.check = null;
         UI.toast('安装任务已提交', 'ok');
         refreshJobBadge();
         switchTab('install', { force: true });
@@ -4619,7 +5164,7 @@
       body: '<div class="sm-form-grid">' +
         '<div class="sm-field span-2"><label>数据库名<span class="req">*</span></label><input class="sm-input sm-mono" id="smNewDbName" placeholder="app_prod" autocomplete="off"><span class="sm-hint">只能包含字母、数字与下划线，长度 1~64。</span></div>' +
         '<div class="sm-field"><label>字符集</label>' + selectHtml(charsetOptions, 'utf8mb4', 'id="smNewDbCharset"') + '</div>' +
-        '<div class="sm-field"><label>排序规则</label><select class="sm-select" id="smNewDbCollation"></select></div>' +
+        '<div class="sm-field"><label>排序规则</label>' + selectHtml([{ value: '', label: '请选择字符集' }], '', 'id="smNewDbCollation"') + '</div>' +
         '</div>',
       foot: '<button class="sm-btn" data-close>取消</button><button class="sm-btn primary" id="smNewDbSubmit">创建数据库</button>'
     });
@@ -4629,9 +5174,9 @@
       var charset = charsetSelect.value;
       var list = collations.filter(function (item) { return item.charset === charset; });
       if (!list.length) list = [{ name: charset + '_general_ci', charset: charset, is_default: true }];
-      collationSelect.innerHTML = list.map(function (item) {
-        return '<option value="' + esc(item.name) + '"' + (item.is_default ? ' selected' : '') + '>' + esc(item.name) + '</option>';
-      }).join('');
+      UI.setSelectOptions(collationSelect, list.map(function (item) {
+        return { value: item.name, label: item.name + (item.is_default ? '（默认）' : '') };
+      }), ((list.filter(function (item) { return item.is_default; })[0] || list[0] || {}).name) || '');
     };
     charsetSelect.addEventListener('change', fillCollations);
     fillCollations();
@@ -4711,7 +5256,7 @@
     });
     dialog.then(function (value) {
       if (value === null || value === false) return;
-      api('table_action', { ver: state.current, db: detail.db, table: table, action: action }).then(function (result) {
+      api('table_action', { ver: state.current, db: detail.db, table: table, action: action, confirm: isDanger ? table : '' }).then(function (result) {
         state.db.lastOutput = { action: action, table: table, output: result.output || '' };
         UI.toast(action + ' 完成', 'ok');
         api('db_detail', { ver: state.current, db: detail.db }).then(function (fresh) {
@@ -4916,13 +5461,8 @@
       toastError(error);
     });
   }
-  function switchToTabWithVersion(tab, ver) {
-    if (ver && ver !== state.current) {
-      state.current = ver;
-      resetVersionScoped();
-      syncVersionSelect();
-      renderTabs();
-    }
+  function switchToTabWithVersion(tab) {
+    // 单实例：目标页签始终作用于唯一实例，无需切版本
     switchTab(tab, { force: true });
   }
 
@@ -4978,7 +5518,7 @@
     var all = $('#smBackupAll');
     var allChecked = all ? all.checked : true;
     var selected = [];
-    $$('[data-backup-db]:checked').forEach(function (input) { selected.push(input.getAttribute('data-backup-db')); });
+    $$('[data-backup-db]').forEach(function (input) { if (input.checked) selected.push(input.getAttribute('data-backup-db')); });
     if (!allChecked && !selected.length) { UI.toast('请至少选择一个数据库，或勾选所有数据库', 'warn'); return; }
     var type = state.backup.type || 'logical';
     var note = ($('#smBackupNote') || {}).value || '';
@@ -5022,10 +5562,9 @@
       switchTab('overview', { force: true });
     },
     gotoInstall: function () { switchTab('install', { force: true }); },
-    gotoService: function (el) { switchToTabWithVersion('service', el.getAttribute('data-ver')); },
-    gotoConfig: function (el) { switchToTabWithVersion('config', el.getAttribute('data-ver')); },
+    gotoService: function () { switchToTabWithVersion('service'); },
+    gotoConfig: function () { switchToTabWithVersion('config'); },
     gotoMonitor: function () { switchTab('monitor', { force: true }); },
-    selectVersion: function (el) { setVersion(el.getAttribute('data-ver')); },
     jobs: function () { openJobsDrawer(); },
     jobFilter: function (el) {
       if (!state.drawer) return;
@@ -5059,41 +5598,29 @@
         }).catch(toastError);
       });
     },
-    installSeries: function (el) {
-      var inst = state.install;
-      inst.series = el.getAttribute('data-series');
-      inst.patch = '';
-      inst.check = null;
-      inst.checkError = null;
-      var rel = releaseSeries(inst.series);
-      var installed = installedVersions();
-      var free = null;
-      ((rel && rel.patches) || []).forEach(function (patch) { if (!free && installed.indexOf(patch.patch) < 0) free = patch; });
-      inst.patch = free ? free.patch : (((rel && rel.patches) || [])[0] || {}).patch || '';
-      renderTab();
-    },
-    installPatch: function (el) {
-      state.install.patch = el.getAttribute('data-patch');
-      state.install.check = null;
-      state.install.checkError = null;
-      renderTab();
-    },
-    installMethod: function (el) {
-      state.install.method = el.getAttribute('data-method');
-      state.install.check = null;
-      state.install.checkError = null;
-      renderTab();
-    },
     installCheck: function () { runInstallCheck(); },
     installSubmit: function () { submitInstall(); },
-    refreshReleases: function (el) {
-      if (!busy(el, '刷新中…')) return;
-      api('releases_refresh').then(function () {
-        idle(el);
-        UI.toast('已刷新官方版本列表', 'ok');
-        state.install.check = null;
-        switchTab('install', { force: true });
-      }).catch(function (error) { idle(el); toastError(error); });
+    panelRepair: function (el) {
+      UI.confirm({
+        title: '一键修复面板集成',
+        html: '将写入 <span class="mono">/www/server/mysql/version.pl</span>、<span class="mono">/etc/init.d/mysqld</span>，并把本实例 root 凭据同步到面板 <span class="mono">config.mysql_root</span>。',
+        note: '修复后面板原生「数据库」页可直接管理本实例；过程不会重启 MySQL。',
+        okText: '开始修复'
+      }).then(function (ok) {
+        if (!ok) return;
+        if (!busy(el, '修复中…')) return;
+        api('panel_repair').then(function (result) {
+          idle(el);
+          var fixed = (result && result.fixed) || [];
+          UI.toast('面板集成已修复' + (fixed.length ? '（' + fixed.length + ' 项）' : ''), 'ok');
+          state.data.panel = null;
+          switchTab('overview', { force: true });
+        }).catch(function (error) { idle(el); toastError(error); });
+      });
+    },
+    closePlugin: function () { closePlugin(); },
+    binlogInfo: function (el) {
+      openBinlogInfo(el.getAttribute('data-path') || '', el.getAttribute('data-name') || '');
     },
     uninstall: function (el) { openUninstall(el.getAttribute('data-ver')); },
     serviceAction: function (el) { doServiceAction(el.getAttribute('data-do')); },
@@ -5226,7 +5753,7 @@
         input: { label: '输入文件名确认', placeholder: file, expect: file, required: true }
       }).then(function (value) {
         if (!value) return;
-        api('backup_delete', { ver: state.current, file: file }).then(function () {
+        api('backup_delete', { ver: state.current, file: file, confirm: '1' }).then(function () {
           UI.toast('备份已删除', 'ok');
           reloadCurrent();
         }).catch(toastError);
@@ -5331,7 +5858,7 @@
     var user = el.getAttribute('data-user');
     var host = el.getAttribute('data-host');
     var scope = $('#smGrantScope');
-    var privs = $$('[data-grant-priv]:checked').map(function (input) { return input.getAttribute('data-grant-priv'); });
+    var privs = $$('[data-grant-priv]').filter(function (input) { return !!input.checked; }).map(function (input) { return input.getAttribute('data-grant-priv'); });
     if (!scope) { UI.toast('请先打开权限详情', 'err'); return; }
     if (!privs.length) { UI.toast('请至少选择一项权限', 'warn'); return; }
     var payload = {
@@ -5355,18 +5882,6 @@
       row.style.display = !query || row.textContent.toLowerCase().indexOf(query) >= 0 ? '' : 'none';
     });
   }
-  function updateInstallField(target) {
-    var field = target.getAttribute('data-inst-field');
-    if (!field) return;
-    state.install.form[field] = target.value;
-    state.install.touched = state.install.touched || {};
-    state.install.touched[field] = true;
-    if (field === 'port') debouncedInstallCheck();
-  }
-  var debouncedInstallCheck = debounce(function () {
-    if (state.tab === 'install') runInstallCheck();
-  }, 500);
-
   function onClick(event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -5391,7 +5906,6 @@
   function onInput(event) {
     var target = event.target;
     if (!target || !target.getAttribute) return;
-    if (target.hasAttribute('data-inst-field')) { updateInstallField(target); return; }
     if (target.hasAttribute('data-cnf-key')) { markCnfChanged(target); return; }
     if (target.hasAttribute('data-db-search')) { state.db.search = target.value; filterRowsFrom(target); return; }
     if (target.hasAttribute('data-user-search')) { state.user.search = target.value; filterRowsFrom(target); return; }
@@ -5402,7 +5916,6 @@
   function onChange(event) {
     var target = event.target;
     if (!target || !target.getAttribute) return;
-    if (target.id === 'smVerSelect') { setVersion(target.value); return; }
     if (target.id === 'smLogLines') {
       state.log.lines = Number(target.value) || 200;
       api('logs_tail', { ver: state.current, kind: state.log.kind, lines: state.log.lines }).then(function (data) {
@@ -5415,9 +5928,7 @@
       state.log.autoScroll = !!target.checked;
       var body = $('#smLogBody');
       if (body && state.log.autoScroll) body.scrollTop = body.scrollHeight;
-      return;
     }
-    if (target.hasAttribute && target.hasAttribute('data-inst-field')) { updateInstallField(target); }
   }
 
   function onKeydown(event) {

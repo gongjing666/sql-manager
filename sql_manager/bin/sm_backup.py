@@ -51,6 +51,11 @@ class Reporter(object):
                    ended_at=int(time.time()))
 
 
+def _opt_quote(value):
+    '''MySQL 选项文件里的值需要加引号，否则 # 会被当成注释、空格会截断。'''
+    return '"' + str(value).replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
 def cred_file(ver):
     '''生成 0600 的临时客户端凭据文件，避免密码出现在命令行。'''
     rec = core.version_record(core.load_registry(), ver)
@@ -58,10 +63,10 @@ def cred_file(ver):
     os.makedirs(core.TMP_DIR, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         f.write('[client]\n')
-        f.write('user=%s\n' % (rec.get('root_user') or 'root'))
-        f.write('password=%s\n' % (rec.get('root_password') or ''))
-        f.write('socket=%s\n' % (rec.get('socket') or ''))
-        f.write('port=%s\n' % (rec.get('port') or 3306))
+        f.write('user=%s\n' % _opt_quote(rec.get('root_user') or 'root'))
+        f.write('password=%s\n' % _opt_quote(rec.get('root_password') or ''))
+        f.write('socket=%s\n' % _opt_quote(rec.get('socket') or core.MYSQL_SOCKET))
+        f.write('port=%s\n' % (rec.get('port') or core.MYSQL_PORT))
         f.write('protocol=SOCKET\n')
     os.chmod(path, 0o600)
     return path

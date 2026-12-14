@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""安装、版本矩阵、发布列表、依赖预检、卸载。"""
+"""单实例安装、版本列表、依赖预检、面板集成自检与卸载。
+
+v1.1.0 起本插件只管理**一个** MySQL 实例，并接管面板标准路径：
+  basedir /www/server/mysql、datadir /www/server/data、socket /tmp/mysql.sock、
+  port 3306、配置 /etc/my.cnf、服务脚本 /etc/init.d/mysqld、标记 /www/server/mysql/version.pl。
+"""
 
 import os
 import re
@@ -11,15 +16,21 @@ import string
 
 import sm_core as core
 
+DEFAULT_SERIES = '8.4'
+DEFAULT_PATCH = '8.4.13'
+ALLOWED_SERIES = ('8.0', '8.4', '9.7')
+
 
 class InstMixin(object):
 
-    # ---------------------------------------------------------------- 版本矩阵
+    # ---------------------------------------------------------------- 状态
     def versions(self, args=None):
         rows = [self._version_row(rec) for rec in self._all_versions()]
         reg = self._reg()
-        return self._ok({'versions': rows, 'count': len(rows),
-                         'default': reg.get('default') or '',
+        instance = rows[0] if rows else None
+        return self._ok({'versions': rows, 'count': len(rows), 'instance': instance,
+                         'single_instance': True,
+                         'panel': core.panel_recognized(),
                          'registry': {'schema': reg.get('schema'),
                                       'managed': len(reg.get('versions') or {})}})
 
@@ -66,11 +77,6 @@ class InstMixin(object):
 
     # ---------------------------------------------------------------- 发布列表
     def _releases_source(self):
-        """内置数据（已逐项核实）+ 自动刷新缓存合并。
-
-        刷新只能探测 cdn archives 路径；个别补丁（如 8.0.46）只在 Downloads 路径提供，
-        因此不能直接用缓存覆盖内置数据，否则会丢条目。
-        """
         bundled = self._releases_db() or {}
         cache = core.read_json(os.path.join(core.DB_DIR, 'releases_cache.json'), None)
         if not (isinstance(cache, dict) and cache.get('patches')):
@@ -80,8 +86,7 @@ class InstMixin(object):
             key = patch.get('patch')
             if not key:
                 continue
-            base = merged.get(key) or {}
-            item = dict(base)
+            item = dict(merged.get(key) or {})
             item.update({k: v for k, v in patch.items() if v not in (None, '', [])})
             merged[key] = item
         out = dict(bundled)
@@ -95,15 +100,16 @@ class InstMixin(object):
         series_meta = core.load_data('release_series.json', {}) or {}
         grouped = {}
         for item in series_meta.get('items', []):
-            grouped[item['series']] = {
-                'series': item['series'], 'title': item.get('title'),
+            series = item['series']
+            grouped[series] = {
+                'series': series, 'title': item.get('title'),
                 'kind': item.get('kind'), 'lts': bool(item.get('lts')),
                 'release_date': item.get('release_date'), 'eol': item.get('eol'),
                 'support_end': item.get('support_end'), 'latest': item.get('latest'),
                 'latest_binary': item.get('latest_binary'),
                 'policy': item.get('policy'), 'recommended': bool(item.get('recommended')),
-                # 版本线级别的「已停服」判据，与 versions[].is_eol 同名同义
                 'is_eol': item.get('policy') == 'eol',
+                'installable': series in ALLOWED_SERIES,
                 'note': item.get('note'), 'patches': [],
             }
         for patch in data.get('patches') or []:
@@ -113,20 +119,21 @@ class InstMixin(object):
             grouped[series]['patches'].append({
                 'patch': patch.get('patch'), 'date': patch.get('date') or '',
                 'url': patch.get('url'), 'md5': patch.get('md5') or '',
-                'size': patch.get('size') or 0,
-                'minimal': patch.get('minimal'),
+                'size': patch.get('size') or 0, 'minimal': patch.get('minimal'),
                 'lts': bool(patch.get('lts')),
+                'recommended': patch.get('patch') == DEFAULT_PATCH,
             })
         out = []
         for series, item in grouped.items():
-            item['patches'].sort(key=lambda p: core.ver_tuple(p['patch']), reverse=True)
-            item['installed'] = [v for v in core.installed_versions()
-                                 if core.series_of(v) == series]
+            item['patches'].sort(key=lambda x: core.ver_tuple(x['patch']), reverse=True)
+            item['installed'] = core.installed_version()
             out.append(item)
-        out.sort(key=lambda x: core.ver_tuple(x['series']), reverse=True)
+        out.sort(key=lambda x: (not x['recommended'], core.ver_tuple(x['series'])), reverse=False)
         tarball = (series_meta.get('tarball') or {})
         return self._ok({'series': out, 'fetched_at': data.get('fetched_at') or 0,
                          'cached': cached, 'source': data.get('source') or '',
+                         'default_series': DEFAULT_SERIES, 'default_patch': DEFAULT_PATCH,
+                         'single_instance': True, 'installed': core.installed_version(),
                          'tarball': {'url_template': tarball.get('url_template'),
                                      'file_template': tarball.get('file_template'),
                                      'glibc': tarball.get('glibc'),
@@ -139,8 +146,7 @@ class InstMixin(object):
         bad = self._require_admin()
         if bad:
             return bad
-        jobs = core.list_jobs()
-        for item in jobs:
+        for item in core.list_jobs():
             if item.get('kind') == 'releases' and item.get('status') == 'running':
                 st = item.get('state') or {}
                 if core.pid_alive(int(st.get('pid') or 0), st.get('pid_start') or 0):
@@ -153,11 +159,16 @@ class InstMixin(object):
         return self._ok({'job_id': job_id, 'reused': False}, '已开始刷新，完成后自动生效')
 
     def install_methods(self, args=None):
-        return self._ok({'methods': [
+        return self._ok({'single_instance': True,
+                         'target': {'basedir': core.MYSQL_ROOT, 'datadir': core.DATADIR_ROOT,
+                                    'socket': core.MYSQL_SOCKET, 'port': core.MYSQL_PORT,
+                                    'cnf': core.MYSQL_CNF,
+                                    'initd': core.INITD_MYSQLD},
+                         'methods': [
             {'id': 'binary', 'title': '官方二进制安装', 'desc': '下载 MySQL 官方通用 tarball，校验官方 MD5 与 GPG 签名后解包初始化；最快、最稳，推荐。',
              'download': '80MB~1.1GB', 'time_hint': '2~6 分钟（含下载）', 'offline_ok': True,
              'requires': ['glibc >= 2.17（8.0）/ 2.28（8.4+）', 'libaio', 'libnuma']},
-            {'id': 'source', 'title': '源码构建', 'desc': '用 cmake 从 MySQL 官方源码编译，可裁剪组件；耗时长，适合需要定制编译参数或系统 glibc 不满足的原因。',
+            {'id': 'source', 'title': '源码构建', 'desc': '用 cmake 从 MySQL 官方源码编译，可裁剪组件；耗时长，适合需要定制编译参数或系统 glibc 不满足的机器。',
              'download': '源码包 + 编译', 'time_hint': '20~60 分钟（视 CPU）', 'offline_ok': False,
              'requires': ['cmake >= 3.16', 'gcc/g++', 'Boost（8.0 需下载）', 'OpenSSL 3 开发包']},
         ]})
@@ -167,41 +178,30 @@ class InstMixin(object):
         names = set()
         if family == 'apt':
             code, out, _ = core.run_cmd(['dpkg-query', '-W', '-f=${Package}\n'], timeout=12)
-            if code == 0:
-                names = {n.strip().split(':')[0] for n in out.splitlines() if n.strip()}
         else:
             code, out, _ = core.run_cmd(['rpm', '-qa', '--qf', '%{NAME}\n'], timeout=15)
-            if code == 0:
-                names = {n.strip() for n in out.splitlines() if n.strip()}
+        if code == 0:
+            names = {n.strip().split(':')[0] for n in out.splitlines() if n.strip()}
         return names
 
     def _check_pkg(self, spec, installed):
-        '''包名支持 a|b 备选与 #cmd（以命令存在判定）。'''
         spec = (spec or '').strip()
         if not spec:
             return {'pkg': spec, 'state': 'ok'}
         if spec.startswith('#'):
             cmd = spec[1:]
-            return {'pkg': spec, 'state': 'ok' if core._has(cmd) else 'missing',
-                    'cmd': cmd}
+            return {'pkg': spec, 'state': 'ok' if core._has(cmd) else 'missing', 'cmd': cmd}
         for cand in spec.split('|'):
             if cand in installed:
                 return {'pkg': cand, 'state': 'ok'}
         return {'pkg': spec, 'state': 'missing'}
 
-    def _deps_matrix(self, series):
-        data = core.load_data('build_deps.json', {}) or {}
-        fam = core.distro().get('family') or 'apt'
-        src = (data.get('source') or {}).get(fam) or {}
-        bin_ = (data.get('binary') or {}).get(fam) or {}
-        return data, fam, src, bin_
-
     def deps_probe(self, args):
-        series = str(self._arg(args, 'series', '8.4') or '8.4')
+        series = str(self._arg(args, 'series', DEFAULT_SERIES) or DEFAULT_SERIES)
         family = core.distro().get('family') or ''
         if not family:
             return self._err('无法识别发行版（仅支持 apt / dnf / yum）')
-        data, fam, src, bin_ = self._deps_matrix(self._arg(args, 'series', '8.4'))
+        data, fam, src, bin_ = self._deps_matrix(series)
         installed = self._installed_packages(fam)
         mode = str(self._arg(args, 'mode', 'source') or 'source')
         packs = (src.get('packages') or []) if mode == 'source' else (bin_.get('packages') or [])
@@ -212,32 +212,31 @@ class InstMixin(object):
         if missing and cmd:
             plan.append({'cmd': '%s %s' % (cmd, ' '.join(missing)),
                          'packages': missing, 'note': '缺失包一键安装命令'})
-        toolchain = {'cmake': '', 'gcc': '', 'g++': ''}
-        for key, exe in (('cmake', 'cmake'), ('gcc', 'gcc'), ('g++', 'g++')):
-            code, out, _ = core.run_cmd([exe, '--version'] if exe != 'g++' else [exe, '--version'], timeout=5)
-            first = (out or '').splitlines()[0] if (out or '').strip() else ''
-            toolchain[key] = first
-        return self._ok({'platform': dict(core.distro(), family=fam),
-                         'mode': mode,
+        toolchain = {}
+        for key in ('cmake', 'gcc', 'g++'):
+            code, out, _ = core.run_cmd([key, '--version'], timeout=5)
+            toolchain[key] = (out or '').splitlines()[0] if (out or '').strip() else ''
+        return self._ok({'platform': dict(core.distro(), family=fam), 'mode': mode,
                          'required': required, 'missing': missing, 'plan': plan,
                          'toolchain': toolchain,
                          'boost': (data.get('boost') or {}).get(series, ''),
-                         'source_libs': data.get('source_libs') or {},
-                         'cmd_hint': cmd})
+                         'source_libs': data.get('source_libs') or {}, 'cmd_hint': cmd})
+
+    def _deps_matrix(self, series):
+        data = core.load_data('build_deps.json', {}) or {}
+        fam = core.distro().get('family') or 'apt'
+        src = (data.get('source') or {}).get(fam) or {}
+        bin_ = (data.get('binary') or {}).get(fam) or {}
+        return data, fam, src, bin_
 
     # ---------------------------------------------------------------- 安装预检
     def _pick_patch(self, args):
-        series = str(self._arg(args, 'series', '') or '').strip()
-        patch = str(self._arg(args, 'patch', '') or '').strip()
-        if patch and not core.PATCH_RE.match(patch):
+        series = str(self._arg(args, 'series', '') or '').strip() or DEFAULT_SERIES
+        patch = str(self._arg(args, 'patch', '') or '').strip() or DEFAULT_PATCH
+        if not core.PATCH_RE.match(patch):
             return '', '', '补丁版本不合法'
-        if not patch and series:
-            for item in (core.load_data('release_series.json', {}) or {}).get('items', []):
-                if item.get('series') == series:
-                    patch = item.get('latest_binary') or item.get('latest') or ''
-        if not patch:
-            return '', '', '需要 series 或 patch 参数'
-        series = series or core.series_of(patch)
+        if series not in ALLOWED_SERIES:
+            return '', '', '只支持 LTS 版本线：%s' % ' / '.join(ALLOWED_SERIES)
         if core.series_of(patch) != series:
             return '', '', '补丁版本 %s 不属于版本线 %s' % (patch, series)
         return series, patch, ''
@@ -272,18 +271,12 @@ class InstMixin(object):
         if method not in ('binary', 'source'):
             return self._err('安装方式不支持')
         blockers, warnings = [], []
+        cur = core.installed_version()
         resume = self._flag(args, 'resume', False)
-        basedir = os.path.join(core.MYSQL_ROOT, patch)
-        datadir = os.path.join(core.DATADIR_ROOT, patch)
-        if os.path.isdir(basedir):
-            if resume:
-                warnings.append('断点重试：复用已解包的 %s，跳过下载与解压' % basedir)
-            else:
-                blockers.append('版本目录已存在：%s（如需重装请先卸载该版本，或加 resume=1 断点重试）' % basedir)
-        reg = self._reg()
-        exist_rec = (reg.get('versions') or {}).get(patch) or {}
-        if exist_rec and not resume:
-            blockers.append('该版本已在注册表中登记')
+        if cur and not resume:
+            blockers.append('已存在 MySQL 实例 %s（本插件只管理一个实例，请先在实例页卸载）' % cur)
+        if cur and cur != patch and not resume:
+            blockers.append('已安装 %s，与目标 %s 不同；换版本需先卸载' % (cur, patch))
         host = core.host_info()
         entry = self._patch_entry(series, patch)
         need = 0
@@ -298,43 +291,41 @@ class InstMixin(object):
             blockers.append('磁盘空间不足：需要约 %.1f GB，剩余 %.1f GB' % (need / 1073741824.0, host['disk_free'] / 1073741824.0))
         if host['mem_total'] and host['mem_total'] < (1 << 30):
             warnings.append('内存小于 1GB，MySQL 8.x 可能无法稳定运行')
-        port = self._int(args, 'port', 0, 0, 65535) or core.free_port()
-        if not port:
-            blockers.append('没有可用端口（3306-3400 已占满）')
-        elif core.port_listening(port):
-            blockers.append('端口 %d 已被占用' % port)
+        if cur and resume:
+            warnings.append('断点重试：复用已解包的 %s，跳过下载与解压' % core.MYSQL_ROOT)
+        if core.port_listening(core.MYSQL_PORT) and not cur:
+            blockers.append('端口 %d 已被其它进程占用' % core.MYSQL_PORT)
         glibc_ok, glibc_ver = self._check_glibc(series)
         if method == 'binary' and not glibc_ok:
             blockers.append('系统 glibc %s 低于该版本要求（8.0 需 2.17，8.4+ 需 2.28），请改用源码构建' % glibc_ver)
-        deps_ok = True
         if method == 'source':
             probe = self.deps_probe({'series': series, 'mode': 'source'})
-            if probe.get('status'):
-                missing = probe['data'].get('missing') or []
-                if missing:
-                    deps_ok = False
-                    warnings.append('缺少 %d 个构建依赖，安装时会自动尝试补全（失败则中止）' % len(missing))
+            if probe.get('status') and probe['data'].get('missing'):
+                warnings.append('缺少 %d 个构建依赖，安装时会自动尝试补全（失败则中止）' % len(probe['data']['missing']))
         else:
             probe = self.deps_probe({'series': series, 'mode': 'binary'})
-            if probe.get('status'):
-                missing = probe['data'].get('missing') or []
-                if missing:
-                    warnings.append('缺少运行时依赖：%s（安装时会自动补全）' % ' '.join(missing[:6]))
+            if probe.get('status') and probe['data'].get('missing'):
+                warnings.append('缺少运行时依赖：%s（安装时会自动补全）' % ' '.join(probe['data']['missing'][:6]))
         if core.distro().get('family') == 'apt' and not self._lib_present('libaio.so.1') \
                 and self._lib_present('libaio.so.1t64'):
             warnings.append('Debian 13 只提供 libaio.so.1t64，安装器会自动补 libaio.so.1 兼容软链')
         if not core.systemd_available():
-            warnings.append('系统未使用 systemd，将以 mysqld --daemonize 方式守护进程')
+            warnings.append('系统未使用 systemd，将用 mysqld --daemonize 方式守护')
         if not core.db_available():
             warnings.append('后端缺少 pymysql，管理功能不可用（需在面板 pyenv 下运行）')
+        warnings.append('安装会接管面板标准路径 /www/server/mysql 与 /etc/my.cnf，面板原生「数据库」功能将直接可用')
         return self._ok({'ok': not blockers, 'blockers': blockers, 'warnings': warnings,
                          'series': series, 'patch': patch, 'method': method,
-                         'plan': {'port': port, 'datadir': datadir, 'basedir': basedir,
-                                  'socket': os.path.join(core.RUN_ROOT, patch, 'mysql.sock'),
+                         'single_instance': True,
+                         'plan': {'port': core.MYSQL_PORT,
+                                  'datadir': core.DATADIR_ROOT,
+                                  'basedir': core.MYSQL_ROOT,
+                                  'socket': core.MYSQL_SOCKET,
+                                  'cnf': core.MYSQL_CNF,
                                   'memory': {'total': host.get('mem_total') or 0,
                                              'available': host.get('mem') or 0},
-                                  'disk_free': host['disk_free'],
-                                  'need_bytes': need, 'deps_ok': deps_ok,
+                                  'disk_free': host['disk_free'], 'need_bytes': need,
+                                  'deps_ok': True,
                                   'url': self._tarball_url(series, patch) if method == 'binary' else '',
                                   'download_size': int(entry.get('size') or 0) if method == 'binary' else 0,
                                   'md5': entry.get('md5') or ''},
@@ -377,44 +368,35 @@ class InstMixin(object):
         plan = check['data']
         if plan['blockers']:
             return self._err('；'.join(plan['blockers']))
-        series, patch = plan['series'], plan['patch']
-        method = plan['method']
-        port = plan['plan']['port']
-        basedir = plan['plan']['basedir']
-        datadir = plan['plan']['datadir']
-        rundir = os.path.join(core.RUN_ROOT, patch)
+        series, patch, method = plan['series'], plan['patch'], plan['method']
         password = str(self._arg(args, 'root_password', '') or '') or self._gen_password(20)
-        root_user = 'root'
         rec = {
-            'v': patch, 'series': series, 'basedir': basedir, 'datadir': datadir,
-            'rundir': rundir,
-            'socket': os.path.join(rundir, 'mysql.sock'),
-            'pid_file': os.path.join(rundir, 'mysql.pid'),
-            'cnf': os.path.join(rundir, 'my.cnf'),
-            'unit': 'sql-manager-mysql-%s' % patch.replace('.', '_'),
-            'port': port, 'root_user': root_user, 'root_password': password,
+            'v': patch, 'series': series,
+            'basedir': core.MYSQL_ROOT, 'datadir': core.DATADIR_ROOT,
+            'socket': core.MYSQL_SOCKET, 'pid_file': core.MYSQL_PID,
+            'cnf': core.MYSQL_CNF, 'unit': core.UNIT_NAME,
+            'port': core.MYSQL_PORT, 'root_user': 'root', 'root_password': password,
             'origin': 'installing', 'method': method, 'installed_at': int(time.time()),
         }
-        try:
-            os.makedirs(rundir, exist_ok=True)
-            os.chmod(rundir, 0o750)
-        except OSError:
-            pass
 
         def _reserve(r):
-            r.setdefault('versions', {})[patch] = rec
-            r.setdefault('ports', {})[str(port)] = patch
+            r['versions'] = {patch: rec}
+            r['ports'] = {str(core.MYSQL_PORT): patch}
+            r['default'] = patch
+            r['schema'] = 2
             return True
         core.update_registry(_reserve)
         payload = {
-            'ver': patch, 'series': series, 'method': method, 'port': port,
-            'basedir': basedir, 'datadir': datadir, 'url': plan['plan'].get('url') or '',
-            'md5': plan['plan'].get('md5') or '', 'root_password': password,
-            'root_user': root_user, 'socket': rec['socket'], 'pid_file': rec['pid_file'],
-            'cnf': rec['cnf'], 'unit': rec['unit'],
+            'ver': patch, 'series': series, 'method': method, 'port': core.MYSQL_PORT,
+            'basedir': core.MYSQL_ROOT, 'datadir': core.DATADIR_ROOT,
+            'url': plan['plan'].get('url') or '', 'md5': plan['plan'].get('md5') or '',
+            'root_password': password, 'root_user': 'root',
+            'socket': core.MYSQL_SOCKET, 'pid_file': core.MYSQL_PID,
+            'cnf': core.MYSQL_CNF, 'unit': core.UNIT_NAME,
             'archive': str(self._arg(args, 'archive', '') or ''),
             'cmake_extra': str(self._arg(args, 'cmake_extra', '') or ''),
             'opt_profile': str(self._arg(args, 'opt_profile', 'general-8g') or 'general-8g'),
+            'panel_integration': True,
         }
         script = 'sm_install.py' if method == 'binary' else 'sm_build.py'
         title = ('安装 MySQL %s（官方二进制）' if method == 'binary' else '构建 MySQL %s（源码）') % patch
@@ -423,19 +405,82 @@ class InstMixin(object):
                                   payload, scope={'ver': patch}, script=script)
         except Exception as e:
             def _rollback(r):
-                (r.get('versions') or {}).pop(patch, None)
-                (r.get('ports') or {}).pop(str(port), None)
+                r['versions'] = {}
+                r['ports'] = {}
+                r['default'] = ''
             core.update_registry(_rollback)
             return self._err('启动安装任务失败：%s' % e)
-        core.audit('install_start', {'ver': patch, 'method': method, 'port': port,
-                                     'job_id': job_id})
-        return self._ok({'job_id': job_id, 'ver': patch, 'port': port,
-                         'root_password': password}, '安装已开始')
+        core.audit('install_start', {'ver': patch, 'method': method, 'job_id': job_id,
+                                     'panel_integration': True})
+        return self._ok({'job_id': job_id, 'ver': patch, 'port': core.MYSQL_PORT,
+                         'root_password': password, 'single_instance': True}, '安装已开始')
 
     def build_start(self, args):
         args2 = dict(args or {})
         args2['method'] = 'source'
         return self.install_start(args2)
+
+    # ---------------------------------------------------------------- 面板集成
+    def panel_status(self, args=None):
+        cur = core.installed_version()
+        rec = core.version_record(self._reg(), cur)
+        info = core.panel_recognized()
+        checks = []
+        penalty = 0
+        labels = {
+            'basedir': ('面板程序目录 /www/server/mysql', '面板硬编码该路径，缺失则面板无法管理 MySQL'),
+            'mysqld': ('mysqld 可执行文件', '缺少 /www/server/mysql/bin/mysqld'),
+            'version_pl': ('版本标记 version.pl', '面板据此判断已安装版本'),
+            'initd': ('服务脚本 /etc/init.d/mysqld', '面板起停 MySQL 调用它'),
+            'cnf_socket': ('/etc/my.cnf 的 socket', '面板从 /etc/my.cnf 读取 socket 连接数据库'),
+            'cnf_port': ('/etc/my.cnf 的 port=3306', '面板按 3306 连接数据库'),
+            'mysql_root': ('面板凭据 config.mysql_root', '面板用该密码连 MySQL，必须与实例 root 密码一致'),
+        }
+        for key, ok in (info.get('checks') or {}).items():
+            title, detail = labels.get(key, (key, ''))
+            checks.append({'id': key, 'title': title, 'level': 'ok' if ok else 'risk',
+                           'detail': detail if not ok else '正常',
+                           'fix': '' if ok else 'panel_repair'})
+            if not ok:
+                penalty += 16
+        score = max(0, 100 - penalty)
+        return self._ok({'recognized': info.get('recognized'), 'checks': checks,
+                         'score': score, 'instance': cur,
+                         'paths': {'basedir': core.MYSQL_ROOT, 'datadir': core.DATADIR_ROOT,
+                                   'socket': core.MYSQL_SOCKET, 'port': core.MYSQL_PORT,
+                                   'cnf': core.MYSQL_CNF, 'initd': core.INITD_MYSQLD,
+                                   'version_pl': core.MYSQL_VERSION_PL,
+                                   'panel_db': core.PANEL_DB},
+                         'version_pl': core.read_version_pl(),
+                         'panel_mysql_root_set': bool(core.panel_mysql_root()),
+                         'evidence': {'version_pl_exists': os.path.isfile(core.MYSQL_VERSION_PL),
+                                      'initd_exists': os.path.isfile(core.INITD_MYSQLD),
+                                      'cnf_exists': os.path.isfile(core.MYSQL_CNF)}})
+
+    def panel_repair(self, args=None):
+        '''把面板集成所需文件/凭据补齐（幂等）。'''
+        bad = self._require_admin()
+        if bad:
+            return bad
+        ver = core.installed_version()
+        if not ver:
+            return self._err('尚未安装 MySQL 实例，无法进行面板集成修复')
+        rec = core.version_record(self._reg(), ver)
+        fixed = []
+        core.write_version_pl(ver)
+        fixed.append(core.MYSQL_VERSION_PL)
+        core.write_unit(rec)
+        fixed.append(core.INITD_MYSQLD)
+        pw = rec.get('root_password') or ''
+        if pw:
+            core.set_panel_mysql_root(pw)
+            fixed.append('config.mysql_root')
+        info = core.panel_recognized()
+        core.audit('panel_repair', {'ver': ver, 'fixed': fixed,
+                                    'recognized': info.get('recognized')})
+        return self._ok({'fixed': fixed, 'recognized': info.get('recognized'),
+                         'checks': info.get('checks')},
+                        '面板集成已修复' if info.get('recognized') else '已补齐文件，仍有项未通过（见 checks）')
 
     # ---------------------------------------------------------------- 卸载
     def uninstall_check(self, args):
@@ -449,18 +494,19 @@ class InstMixin(object):
             blockers.append('服务正在运行，请先停止后再卸载')
         back = self._backup_files(ver) if hasattr(self, '_backup_files') else []
         if back:
-            warnings.append('该版本有 %d 个备份文件（%s），卸载不会删除它们' % (
-                len(back), core.BACKUP_DIR))
+            warnings.append('该实例有 %d 个备份文件（%s），卸载不会删除它们' % (len(back), core.BACKUP_DIR))
         artifacts = []
-        for label, path in (('basedir', rec.get('basedir')), ('datadir', rec.get('datadir')),
-                            ('rundir', rec.get('rundir'))):
+        for label, path in (('basedir', core.MYSQL_ROOT), ('datadir', core.DATADIR_ROOT)):
             if path and os.path.exists(path):
                 artifacts.append({'label': label, 'path': path,
                                   'size': core.dir_size(path, 60000)})
-        unit = core.unit_path(rec)
-        if os.path.isfile(unit):
-            artifacts.append({'label': 'unit', 'path': unit, 'size': os.path.getsize(unit)})
+        for path in (core.MYSQL_CNF, core.INITD_MYSQLD, core.MYSQL_VERSION_PL,
+                     os.path.join(core.UNIT_DIR, '%s.service' % core.UNIT_NAME)):
+            if os.path.isfile(path):
+                artifacts.append({'label': 'file', 'path': path,
+                                  'size': os.path.getsize(path)})
         total = sum(a['size'] for a in artifacts)
+        warnings.append('卸载会同时清理 /www/server/mysql、/www/server/data、/etc/my.cnf、/etc/init.d/mysqld')
         return self._ok({'ok': not blockers, 'blockers': blockers, 'warnings': warnings,
                          'artifacts': artifacts, 'total_size': total,
                          'protect': [{'name': '备份目录', 'size': core.dir_size(core.BACKUP_DIR, 20000)},
@@ -473,35 +519,41 @@ class InstMixin(object):
         ver, bad = self._need_ver(args)
         if bad:
             return bad
-        if not self._flag(args, 'confirm', False):
-            return self._err('危险操作：需要 confirm=1 确认卸载 %s' % ver)
+        confirm = str(self._arg(args, 'confirm', '') or '').strip()
+        if confirm not in ('1', 'true', 'yes', ver):
+            return self._err('危险操作：需要 confirm=1 或 confirm=%s 确认卸载' % ver)
         rec = self._rec(ver)
-        state = core.service_state(rec)
         drop_data = self._flag(args, 'drop_data', True)
-        if state['running']:
+        if core.service_state(rec)['running']:
             if not self._flag(args, 'force', False):
                 return self._err('服务正在运行，请先停止或加 force=1')
             core.service_stop(rec)
             time.sleep(1)
         removed, kept, errors = [], [], []
-        unit = core.unit_path(rec)
-        if os.path.isfile(unit):
-            core.run_cmd(['systemctl', 'disable', '--now', '%s.service' % rec.get('unit')], timeout=60)
+        if os.path.isfile(os.path.join(core.UNIT_DIR, '%s.service' % core.UNIT_NAME)):
+            core.run_cmd(['systemctl', 'disable', '--now', '%s.service' % core.UNIT_NAME], timeout=60)
             try:
-                os.remove(unit)
-                removed.append(unit)
+                os.remove(os.path.join(core.UNIT_DIR, '%s.service' % core.UNIT_NAME))
+                removed.append(os.path.join(core.UNIT_DIR, '%s.service' % core.UNIT_NAME))
             except OSError as e:
                 errors.append(str(e))
             core.run_cmd(['systemctl', 'daemon-reload'], timeout=20)
-        targets = [rec.get('basedir'), rec.get('rundir')]
+        for path in (core.MYSQL_CNF, core.INITD_MYSQLD):
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)
+                    removed.append(path)
+            except OSError as e:
+                errors.append(str(e))
+        targets = [core.MYSQL_ROOT]
         if drop_data:
-            targets.append(rec.get('datadir'))
+            targets.append(core.DATADIR_ROOT)
         else:
-            kept.append(rec.get('datadir') or '')
+            kept.append(core.DATADIR_ROOT)
         for path in targets:
             if not path or not os.path.exists(path):
                 continue
-            if not str(path).startswith((core.MYSQL_ROOT, core.RUN_DIR)):
+            if not str(path).startswith(('/www/server/mysql', '/www/server/data')):
                 errors.append('拒绝删除越界路径：%s' % path)
                 continue
             if shutil.rmtree(path, ignore_errors=True) or not os.path.exists(path):
@@ -510,15 +562,14 @@ class InstMixin(object):
                 errors.append('删除失败：%s' % path)
 
         def _drop(r):
-            (r.get('versions') or {}).pop(ver, None)
-            (r.get('ports') or {}).pop(str(rec.get('port') or ''), None)
-            if r.get('default') == ver:
-                r['default'] = ''
+            r['versions'] = {}
+            r['ports'] = {}
+            r['default'] = ''
             return True
         core.update_registry(_drop)
         core.audit('uninstall_version', {'ver': ver, 'drop_data': drop_data,
                                          'removed': removed})
-        msg = '已卸载 %s' % ver + ('，数据目录已删除' if drop_data else '，数据目录已保留')
+        msg = '已卸载 MySQL %s' % ver + ('，数据目录已删除' if drop_data else '，数据目录已保留')
         if errors:
             msg += '；有 %d 项未清理' % len(errors)
         return self._ok({'removed': removed, 'kept': kept, 'errors': errors}, msg)

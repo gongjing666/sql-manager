@@ -75,21 +75,18 @@ class SmBase(object):
             return default
         return val
 
-    def _ver(self, args, required=True):
-        ver = str(self._arg(args, 'ver', '') or '').strip()
-        if not ver:
-            return '' if not required else ''
-        if not core.PATCH_RE.match(ver):
-            return ''
-        return ver
+    def _ver(self, args, required=False):
+        return str(self._arg(args, 'ver', '') or '').strip()
 
     def _need_ver(self, args):
+        """单实例：ver 可省略；传了必须等于当前实例，否则拒绝。"""
+        cur = core.installed_version()
         ver = self._ver(args)
-        if not ver:
-            return None, self._err('版本参数不合法（形如 8.4.13）')
-        if not os.path.isfile(os.path.join(core.MYSQL_ROOT, ver, 'bin', 'mysqld')):
-            return None, self._err('版本 %s 未安装' % ver)
-        return ver, None
+        if not cur:
+            return None, self._err('尚未安装 MySQL 实例，请先在「实例」页安装')
+        if ver and ver != cur:
+            return None, self._err('本插件只管理一个实例（当前 %s），不接受 %s' % (cur, ver))
+        return cur, None
 
     def _flag(self, args, key, default=False):
         raw = self._arg(args, key, None)
@@ -118,23 +115,26 @@ class SmBase(object):
         return core.version_record(self._reg(), ver)
 
     def _all_versions(self):
-        '''磁盘真实存在的版本 + 注册表记录合并。'''
+        '''单实例：最多一个元素。'''
         reg = self._reg()
-        out = []
-        for ver in core.installed_versions():
-            rec = core.version_record(reg, ver)
-            rec['registered'] = ver in (reg.get('versions') or {})
-            out.append(rec)
-        return out
+        ver = core.installed_version()
+        if not ver:
+            return []
+        rec = core.version_record(reg, ver)
+        rec['registered'] = ver in (reg.get('versions') or {})
+        return [rec]
 
     # ---- 元信息（带缓存）----
     def _version_meta(self, ver):
         cached = self._meta_cache.get(ver)
         if cached and time.time() - cached[0] < self._meta_ttl:
             return cached[1]
-        mysqld = os.path.join(core.MYSQL_ROOT, ver, 'bin', 'mysqld')
+        mysqld = core.mysqld_bin()
         meta = {'full_version': '', 'compile_os': '', 'compile_machine': '',
                 'distro_suffix': '', 'error': ''}
+        if not os.path.isfile(mysqld):
+            meta['error'] = 'mysqld 不存在'
+            return meta
         code, out, err = core.run_cmd([mysqld, '--version'], timeout=6)
         text = (out or '') + (err or '')
         m = re.search(r'Ver\s+([0-9][0-9A-Za-z.\-]*)', text)
@@ -415,6 +415,18 @@ class sql_manager_main(SmBase, JobsMixin, LogsMixin, InstMixin, SvcMixin, Config
                          'mysql_root': core.MYSQL_ROOT, 'data': core.DATA_ROOT,
                          'client': core.db_available(), 'gevent_safe': True})
 
+    def _instance_env(self):
+        ver = core.installed_version()
+        if not ver:
+            return None
+        rec = core.version_record(self._reg(), ver)
+        state = core.service_state(rec)
+        return {'v': ver, 'series': core.series_of(ver), 'running': state['running'],
+                'pid': state.get('pid') or 0, 'port': rec.get('port'),
+                'socket': rec.get('socket'), 'basedir': rec.get('basedir'),
+                'datadir': rec.get('datadir'), 'cnf': rec.get('cnf'),
+                'origin': rec.get('origin') or ''}
+
     def get_env(self, args=None):
         info = {}
         try:
@@ -433,8 +445,14 @@ class sql_manager_main(SmBase, JobsMixin, LogsMixin, InstMixin, SvcMixin, Config
                        'version': info.get('versions', ''), 'path': _HERE},
             'panel': {'path': core.PANEL_PATH, 'version': core.panel_version(),
                       'python': sys.executable},
-            'mysql': {'root': core.MYSQL_ROOT, 'datadir_root': core.DATADIR_ROOT,
-                      'installed': core.installed_versions(), 'client': client},
+            'mysql': {'root': core.MYSQL_ROOT, 'datadir': core.DATADIR_ROOT,
+                      'socket': core.MYSQL_SOCKET, 'port': core.MYSQL_PORT,
+                      'cnf': core.MYSQL_CNF,
+                      'installed': core.installed_versions(), 'client': client,
+                      'version_pl': core.read_version_pl()},
+            'instance': self._instance_env(),
+            'panel_integration': core.panel_recognized(),
+            'single_instance': True,
             'data': {'root': core.DATA_ROOT, 'registry': core.REGISTRY,
                      'managed': len((reg.get('versions') or {})),
                      'backups': core.BACKUP_DIR, 'jobs': core.JOBS_DIR},
@@ -475,8 +493,12 @@ class sql_manager_main(SmBase, JobsMixin, LogsMixin, InstMixin, SvcMixin, Config
         running = [r for r in rows if r['running']]
         jobs = [self._job_public(i) for i in core.list_jobs()[:6]]
         health = self._health(rows)
+        panel = core.panel_recognized()
         return self._ok({
             'versions': rows,
+            'instance': rows[0] if rows else None,
+            'single_instance': True,
+            'panel': panel,
             'count': len(rows),
             'running': len(running),
             'jobs': jobs,
@@ -491,6 +513,12 @@ class sql_manager_main(SmBase, JobsMixin, LogsMixin, InstMixin, SvcMixin, Config
     def _health(self, rows):
         alerts = []
         score = 100
+        panel = core.panel_recognized()
+        if rows and not panel.get('recognized'):
+            score -= 15
+            alerts.append({'level': 'warn', 'title': '面板集成未完成',
+                           'detail': '面板原生「数据库」功能可能无法使用该实例，去「面板集成」一键修复。',
+                           'fix': 'panel'})
         if not rows:
             return {'score': 0, 'level': 'idle', 'alerts': [
                 {'level': 'info', 'title': '尚未安装 MySQL',

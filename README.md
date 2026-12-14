@@ -3,9 +3,26 @@
 宝塔面板第三方插件：**一个插件管理所有 MySQL 实例**——官方二进制安装 / 源码构建、版本矩阵、
 my.cnf 配置与体检、服务与进程、库表与用户权限、逻辑/物理备份与恢复、实时监控。
 
-> 当前正式版 **1.0.0**（2026-12-14）。变更见 [CHANGELOG.md](CHANGELOG.md)，
+> 当前正式版 **1.1.0**（2026-12-14）：**只管理一个 MySQL 实例，并接管面板标准路径**，
+> 面板「数据库」页可直接建库/删库/改密。变更见 [CHANGELOG.md](CHANGELOG.md)，
 > 发布包与下载见 <https://github.com/gongjing666/sql-manager/releases/latest>。
 > 非宝塔官方插件。
+
+## 与面板的关系（v1.1.0 重点）
+
+插件安装的 MySQL **就是面板的 MySQL**：安装到 `/www/server/mysql`、数据在 `/www/server/data`、
+配置写 `/etc/my.cnf`、服务脚本 `/etc/init.d/mysqld`、版本标记 `/www/server/mysql/version.pl`，
+并把 root 密码写入面板库 `config.mysql_root`。因此面板原生功能全部直接可用：
+
+| 面板能力 | 依赖 | 实测 |
+|---|---|---|
+| 「数据库」页列出库 | `db_mysql.py` 读 `/etc/my.cnf` socket + `config.mysql_root` | ✅ 列出 |
+| 面板新建数据库 | `database.py AddDatabase` | ✅ 返回「添加成功」 |
+| 面板删除数据库 | `database.py DeleteDatabase` | ✅ 返回「删除成功」 |
+| 服务管理/重启数据库 | `/etc/init.d/mysqld` | ✅ |
+| phpMyAdmin / 站点绑定 | `/www/server/mysql/bin/*` + 凭据 | ✅（同一实例） |
+
+插件内的「面板集成」页会逐项自检并可一键修复。
 
 ## 支持的 MySQL 版本线（2026-12 事实）
 
@@ -28,7 +45,7 @@ my.cnf 配置与体检、服务与进程、库表与用户权限、逻辑/物理
 - 断点重试：失败后目录保留，`resume=1` 复用已解包与已初始化数据目录。
 
 **版本 / 服务**
-- 一补丁一目录一端口一 systemd 单元，多版本并存；端口自动避让。
+- **单实例**：固定装到面板标准路径，已安装时必须先卸载才能换版本。
 - 启动/停止/重启/重载、PID 与 socket 双判定、进程列表与终止、错误日志尾部、一键卸载（数据可选保留）。
 
 **配置**
@@ -81,7 +98,7 @@ my.cnf 配置与体检、服务与进程、库表与用户权限、逻辑/物理
 ```bash
 # 方式一：面板「软件商店 → 第三方插件 → 导入插件」，上传 dist/sql_manager-<version>.zip
 # 方式二：解压到面板插件目录后由面板安装
-unzip dist/sql_manager-1.0.0.zip -d /tmp && \
+unzip dist/sql_manager-1.1.0.zip -d /tmp && \
   cp -a /tmp/sql_manager /www/server/panel/plugin/ && bash /www/server/panel/plugin/sql_manager/install.sh
 ```
 
@@ -91,7 +108,10 @@ unzip dist/sql_manager-1.0.0.zip -d /tmp && \
 ## 运行时目录
 
 ```text
-/www/server/mysql_mgr/        # 实例二进制 + 数据 + 运行目录（刻意不用 /www/server/mysql）
+/www/server/mysql/            # 实例 basedir（面板标准路径，面板硬编码）
+/www/server/data/             # 实例 datadir（库文件、error.log、slow.log、binlog）
+/etc/my.cnf                   # 面板读 socket/port 的配置
+/etc/init.d/mysqld            # 面板起停 MySQL 的服务脚本
 /www/server/sql_manager/      # 插件运行目录：注册表、任务、备份、快照、监控库、日志
 ```
 
@@ -99,7 +119,7 @@ unzip dist/sql_manager-1.0.0.zip -d /tmp && \
 
 ```bash
 btsm env | ping | versions | overview | releases [--refresh]
-btsm install 8.4.13 [--method binary|source] [--port 3306]
+btsm install 8.4.13 [--method binary|source]   # 单实例，装到 /www/server/mysql
 btsm status 8.4.13 | btsm start|stop|restart 8.4.13
 btsm config 8.4.13 get|diagnose|profiles|apply general-8g
 btsm db 8.4.13 list|create app_db|drop app_db

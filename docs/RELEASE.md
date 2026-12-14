@@ -66,6 +66,6 @@ sql_manager/
 
 ## 6. 回滚
 
-- 面板侧：重新导入上一版 zip 即可；插件数据在 `/www/server/sql_manager` 与 `/www/server/mysql_mgr`，
-  升级/回滚插件本身不会动它们。
+- 面板侧：重新导入上一版 zip 即可；插件运行数据在 `/www/server/sql_manager`，
+  1.1.0 起实例在面板标准路径 `/www/server/mysql` 与 `/www/server/data`，升级/回滚插件本身不会动它们。
 - 已安装的 MySQL 实例与备份不受插件版本影响。

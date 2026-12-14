@@ -315,7 +315,7 @@ class DbMixin(object):
             {'name': 'utf8mb4_unicode_ci', 'charset': 'utf8mb4', 'is_default': False},
         ]
         ver = self._ver(args)
-        if ver and os.path.isfile(os.path.join(core.MYSQL_ROOT, ver, 'bin', 'mysqld')):
+        if core.mysql_installed():
             try:
                 rows, _ = core.db_query(ver, 'SHOW CHARACTER SET', timeout=8)
                 data['charsets'] = [{'name': r['Charset'], 'default_collation': r['Default collation'],

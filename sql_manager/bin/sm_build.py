@@ -198,16 +198,21 @@ def main():
             if os.path.exists(payload['socket']):
                 break
             time.sleep(1)
-        phase(jd, 'secure', 96, '设置 root 密码')
-        inst.set_password(payload, payload.get('root_password') or '')
+        phase(jd, 'secure', 94, '设置 root 密码')
+        password = payload.get('root_password') or ''
+        inst.set_password(payload, password)
+        phase(jd, 'panel', 96, '写入面板约定文件（version.pl / init.d / config.mysql_root）')
+        panel_info = inst.integrate_panel(payload, password, jd)
         manifest = {'ver': ver, 'series': series, 'method': 'source',
                     'installed_at': int(time.time()),
                     'duration_s': int(time.time() - started),
                     'cmake_args': args, 'jobs': jobs,
                     'deps_installed': installed, 'compat_libs': fixed,
                     'compiler': (core.run_cmd(['gcc', '--version'], timeout=10)[1] or '').splitlines()[:1],
-                    'source_archive': source, 'port': payload['port'],
-                    'basedir': payload['basedir'], 'datadir': payload['datadir']}
+                    'source_archive': source, 'port': core.MYSQL_PORT,
+                    'basedir': core.MYSQL_ROOT, 'datadir': core.DATADIR_ROOT,
+                    'cnf': core.MYSQL_CNF, 'socket': core.MYSQL_SOCKET,
+                    'panel': panel_info}
         os.makedirs(os.path.join(core.BUILD_DIR, ver), exist_ok=True)
         core.write_json(os.path.join(core.BUILD_DIR, ver, 'manifest.json'), manifest, 0o644)
 
@@ -215,15 +220,18 @@ def main():
             rec2 = (r.setdefault('versions', {})).get(ver) or {}
             rec2.update({'origin': 'source', 'method': 'source',
                          'installed_at': int(time.time()),
-                         'build_duration_s': manifest['duration_s']})
-            r['versions'][ver] = rec2
-            if not r.get('default'):
-                r['default'] = ver
+                         'build_duration_s': manifest['duration_s'],
+                         'panel_recognized': bool(panel_info.get('recognized'))})
+            r['versions'] = {ver: rec2}
+            r['ports'] = {str(core.MYSQL_PORT): ver}
+            r['default'] = ver
+            r['schema'] = 2
             return True
         core.update_registry(_register)
         core.audit('build_done', {'ver': ver, 'duration': manifest['duration_s']})
         state(jd, status='done', phase='done', progress=100,
-              message='源码构建完成（%d 分钟）' % (manifest['duration_s'] // 60),
+              message='源码构建完成（%d 分钟，面板识别=%s）' % (
+                  manifest['duration_s'] // 60, panel_info.get('recognized')),
               ended_at=int(time.time()), result=manifest)
         return 0
     except Exception as e:

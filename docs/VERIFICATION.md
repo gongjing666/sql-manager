@@ -1,4 +1,88 @@
-# 验证记录（VERIFICATION）
+# 验证记录
+
+> 本文件分两部分：**1.1.0（单实例 + 面板接管）** 与 **1.0.0（多版本并存）** 的历史记录。
+
+## 1.1.0：单实例 + 融入宝塔面板
+
+### 1.1 环境
+
+| 项 | 值 |
+|---|---|---|
+| 面板 | 宝塔 13.2.0（Debian 13 trixie，Python 3.13） |
+| MySQL | 8.4.13（官方二进制，basedir `/www/server/mysql`，datadir `/www/server/data`，socket `/tmp/mysql.sock`，port 3306） |
+| 安装方式 | 官方 tarball 834,116,500 B，官方 MD5 一致，GPG `Good signature` |
+| 服务 | `/etc/init.d/mysqld`（+ systemd `mysqld.service`） |
+
+### 1.2 面板集成（关键验收）
+
+插件把面板硬编码的约定逐项写到位，然后让面板**用它自己的代码**去连：
+
+| 检查 | 方式 | 结果 |
+|---|---|---|
+| 面板凭据 | `public.M('config').getField('mysql_root')` | 与实例 root 密码一致（20 位） |
+| 面板连接类 | `db_mysql.panelMysql().set_host('localhost', 3306, None, 'root', pw)` | **True** |
+| 面板查询 | 同上 `query('SELECT VERSION(), @@datadir, @@socket')` | `8.4.13` / `/www/server/data/` / `/tmp/mysql.sock` |
+| 面板列库 | `POST /database?action=GetDatabasesList&sid=0` | 返回库列表 |
+| 面板建库 | `POST /database?action=AddDatabase` | `{"status":true,"msg":"添加成功"}` |
+| 面板删库 | `POST /database?action=DeleteDatabase` | `{"status":true,"msg":"删除成功"}` |
+| 插件自检 | `panel_status()` | `recognized=true`、`score=100`、7 项 checks 全 ok |
+
+面板集成 7 项检查（`panel_status().checks`）：`basedir`、`mysqld`、`version_pl`、`initd`、`cnf_socket`、`cnf_port`、`mysql_root`。
+
+**面板原生页面证据**：`docs/assets/panel-native-database-page.png` —— 面板「数据库」页显示 `panel_demo_db / panel_demo_user`，
+数据库位置「本地数据库」，操作列有「管理 / 权限 / 工具 / 改密 / 删除」，即面板把这套实例当作它自己的 MySQL 管理。
+
+### 1.3 单实例约束
+
+| 场景 | 结果 |
+|---|---|
+| 已安装时 `install_check` | `ok:false`，blocker：`已存在 MySQL 实例 8.4.13（本插件只管理一个实例，请先在实例页卸载）` |
+| `versions()` | `count=1`，`instance` 单对象，`single_instance=true` |
+| 传错误 `ver` 调用接口 | 拒绝：`本插件只管理一个实例（当前 8.4.13），不接受 …` |
+| 旧多实例清理 | 已删除 `sql-manager-mysql-8_4_13` / `9_7_4` 两个单元与 `/www/server/mysql_mgr` 全目录 |
+
+### 1.4 面板 API（真实面板，33 方法）
+
+```bash
+./scripts/dev/api-check.mjs --plugin sql_manager --methods ping,get_env,get_overview,panel_status,versions,version_detail,\
+  releases,install_methods,deps_probe,job_list,jobs_summary,service_status,processlist,cnf_get,cnf_kb,cnf_profiles,\
+  cnf_diagnose,cnf_snapshots,runtime_vars,db_list,db_charsets,user_list,privileges_catalog,backup_list,backup_policy,\
+  monitor_status,monitor_snapshot,monitor_diagnose,monitor_innodb,monitor_replication,logs_files,logs_tail,uninstall_check
+```
+
+**结果：33/33 通过，0 失败，退出码 0**（证据 `docs/assets/api-check.json`）。
+
+### 1.5 危险操作确认（真实面板）
+
+| 操作 | 无 confirm | 正确 confirm |
+|---|---|---|
+| `table_action` truncate | `危险操作：请把表名填入 confirm 后再提交` | `confirm=scratch` → `TRUNCATE 完成`，行数 2→0 |
+| `uninstall_version` | 错误 confirm → `危险操作：需要 confirm=1 或 confirm=8.4.13 确认卸载` | 后端接受 `1` 或版本号两种写法 |
+| `backup_delete` | 后端接受 `1` 或文件名两种写法 | 前端提交 `confirm=1` |
+
+### 1.6 备份与恢复
+
+| 项 | 结果 |
+|---|---|
+| 逻辑备份 | `8.4.13-20261214-145244-2db.sql.gz`，11,680 B，含 `app_db` + `demo_db` |
+| 校验 | `gzip -t` 通过，`sha256=c7a73d4e…`，`tables=3` |
+| 恢复 | `app_db_restored` 恢复成功，`orders` 500 行与源库一致 |
+| 凭据 | 选项文件值加引号（密码含 `#` 会被当注释截断，已修复） |
+
+### 1.7 监控
+
+- 采集器 systemd `sql-manager-observer.service` active，sqlite 已积累 870+ 样本。
+- `monitor_status()`：`observer.running=true`，`points>0`，5m/1h 分桶可用。
+
+### 1.8 UI
+
+页签 9 个（overview / install / service / database / user / backup / config / monitor / logs），
+v1.1.0 前端为单实例结构 + 面板集成卡；无头验收结果见下节（打包后复跑）。
+
+---
+
+# 1.0.0 历史记录（多版本并存，已被 1.1.0 取代）
+（VERIFICATION）
 
 > 环境：Debian GNU/Linux 13 (trixie) / x86_64 / 48 核 / 62GB / gcc 14.2 / cmake 3.31.6，
 > 宝塔面板 **v13.2.0**，`/www/server/panel`，监听 `0.0.0.0:2233`，安全入口 `/bilibili`。

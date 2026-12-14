@@ -149,8 +149,10 @@ class BackupMixin(object):
         path = os.path.join(self._backup_dir(ver), name)
         if not name or not os.path.isfile(path):
             return self._err('备份文件不存在')
-        if not self._flag(args, 'confirm', False):
-            return self._err('危险操作：需要 confirm=1 确认删除')
+        # confirm 接受 '1' 或备份文件名本身（兼容不同前端写法）
+        confirm = str(self._arg(args, 'confirm', '') or '').strip()
+        if confirm not in ('1', 'true', 'yes', name):
+            return self._err('危险操作：需要 confirm=1 或 confirm=<文件名> 确认删除')
         removed = []
         try:
             os.remove(path)

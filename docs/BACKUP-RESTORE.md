@@ -45,7 +45,7 @@ mysqldump --defaults-file=/www/server/sql_manager/tmp/client-8_4_13.cnf \
 
 ```bash
 # 注意：dump 里带 CREATE DATABASE / USE，会覆盖同名库的表结构
-gunzip -c backup.sql.gz | mysql --socket=/www/server/mysql_mgr/run/8.4.13/mysql.sock -uroot -p
+gunzip -c backup.sql.gz | mysql --socket=/tmp/mysql.sock -uroot -p
 ```
 
 ### 手工恢复（只恢复单个库到新库）
@@ -67,14 +67,13 @@ gunzip -c backup.sql.gz \
 ### 手工恢复（必须停实例）
 
 ```bash
-ver=8.4.13
-systemctl stop sql-manager-mysql-8_4_13.service
-cd /www/server/mysql_mgr/data
-mv $ver $ver.bak-$(date +%Y%m%d-%H%M%S)      # 先保留现场，回滚用
-mkdir $ver
-tar -xzf /www/server/sql_manager/backups/$ver/<file>-physical.tar.gz -C $ver
-chown -R mysql:mysql /www/server/mysql_mgr/data/$ver
-systemctl start sql-manager-mysql-8_4_13.service
+# 1.1.0 起实例在面板标准路径，服务脚本是 /etc/init.d/mysqld
+/etc/init.d/mysqld stop
+mv /www/server/data /www/server/data.bak-$(date +%Y%m%d-%H%M%S)   # 先保留现场，回滚用
+mkdir /www/server/data
+tar -xzf /www/server/sql_manager/backups/8.4.13/<file>-physical.tar.gz -C /www/server/data --strip-components=1
+chown -R mysql:mysql /www/server/data
+/etc/init.d/mysqld start
 ```
 
 插件内的物理恢复会做同样的事，并在启动/连通失败时自动回滚到原数据目录。

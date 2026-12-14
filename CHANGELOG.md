@@ -1,5 +1,33 @@
 # 变更记录（CHANGELOG）
 
+## 1.1.0 — 2026-12-14
+
+**架构调整：多版本并存 → 单实例 + 融入宝塔面板。**
+
+### 变更
+- **只管理一个 MySQL 实例**：删除多版本矩阵与并行安装；已安装时再次安装会被拒绝并提示先卸载。
+- **接管面板标准路径**，使面板原生功能直接可用：
+  - basedir `/www/server/mysql`、datadir `/www/server/data`、socket `/tmp/mysql.sock`、port `3306`；
+  - 配置写 `/etc/my.cnf`（首段 `[mysqld]`，面板 `CheckMyCnf` 检测到后不会覆盖）；
+  - 服务脚本 `/etc/init.d/mysqld`（面板 `class/tools.py`、`script/restart_database.py` 调用）；
+  - 版本标记 `/www/server/mysql/version.pl`；
+  - root 密码写入面板库 `data/db/panel.db` 的 `config.mysql_root`（面板 `db_mysql.py` 读取）。
+- **面板集成自检与修复**：新增 `panel_status()` / `panel_repair()`，逐项检查路径、服务脚本、my.cnf socket/port、面板凭据。
+- 安装/构建流水线改为单实例：装到标准路径 → 初始化 → 启动 → 设密 → 写面板约定文件 → 自检。
+- 前端（v1.1.0）：单实例「实例页」替代安装矩阵；禁用浏览器原生控件、弹窗圆角、关闭按钮重做、间距按内容自适应、整体贴合面板视觉；新增「面板集成」状态卡与一键修复。
+
+### 修复
+- 真实面板危险操作 confirm 参数：卸载/删备份接受 `confirm=1` 或名称，truncate 接受表名（后端两种写法都兼容）。
+- 监控命中率为百分数时被前端重复 ×100 导致曲线压平。
+- 面板 v13 的 `config` 表在 `data/db/panel.db`（不是 `data/default.db`），凭据写入位置已修正。
+
+### 验证
+- 面板原生「数据库」API 对本插件实例：`GetDatabasesList` 列出、`AddDatabase` 返回「添加成功」、`DeleteDatabase` 返回「删除成功」。
+- 插件 `panel_status()` recognized=true、score=100；`/www/server/mysql`、`version.pl`、`/etc/init.d/mysqld`、`/etc/my.cnf`、`config.mysql_root` 全部通过。
+- 真实面板无头 9 页签验收（v1.1.0 前端）见 docs/VERIFICATION.md。
+
+## 1.0.0 — 2026-12-14
+
 ## 1.0.0 — 2026-12-14
 
 首个正式版。功能范围与验收证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。

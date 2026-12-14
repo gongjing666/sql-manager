@@ -10,7 +10,29 @@
 
 失败：`{"status": false, "msg": "错误原因"}`。**前端一律先判 `status`，再读 `data`。**
 
-## 0. 通用约定
+## 0. v1.1.0 变更：单实例 + 面板接管
+
+> 1.1.0 起插件**只管理一个 MySQL 实例**，并接管面板标准路径，使面板原生「数据库」功能可用：
+
+| 项 | 值 |
+|---|---|
+| basedir | `/www/server/mysql`（面板硬编码路径） |
+| datadir | `/www/server/data` |
+| socket | `/tmp/mysql.sock` |
+| port | `3306` |
+| 配置文件 | `/etc/my.cnf`（含 `[mysqld]`，面板 `CheckMyCnf` 检测到后不会覆盖） |
+| 服务脚本 | `/etc/init.d/mysqld start|stop|restart|status`（面板服务管理调用） |
+| 面板标记 | `/www/server/mysql/version.pl` |
+| 面板凭据 | 面板库 `/www/server/panel/data/default.db` 表 `config` 字段 `mysql_root` |
+
+**因此：**
+
+- 所有接口的 `ver` 参数变为**可选**：不传即当前实例；传了必须等于当前实例版本，否则返回 `status:false`。
+- `versions()` 返回 0 或 1 个实例；已安装时 `install_check` 会把「已存在实例」列为 blocker。
+- 新增 `panel_status()`：面板集成状态自检（见第 1 节）。
+- 前端不再展示多版本矩阵/并行安装；安装页在「已安装」时只展示实例卡片 + 卸载/换版本入口。
+
+## 0.1 通用约定
 
 - `ver`：版本目录名，形如 `8.0.46` / `8.4.13` / `9.7.4` / `26.10.0`（= 补丁号，一补丁一目录）。
 - `series`：版本线 `8.0` / `8.4` / `9.7` / `26.10`。
@@ -24,7 +46,8 @@
 |---|---|---|
 | `ping` | - | `pong`, `panel`, `mysql_root`, `data`, `gevent_safe`, `version` |
 | `get_env` | - | `plugin{name,version,path}`, `panel{path,python}`, `mysql{root,installed,client}`, `data{root,registry,managed}`, `observer{running,pid,last_sample}`, `host{cpu,mem,disk,distro,kernel}` |
-| `get_overview` | - | `versions[]`, `count`, `running`, `jobs[]`(最近5条), `summary{running,failed,total}`, `observer`, `health{score,level,alerts[]}` |
+| `get_overview` | - | `versions[]`(0或1), `instance`, `count`, `running`, `jobs[]`, `summary{running,failed,total}`, `observer`, `health{score,level,alerts[]}` |
+| `panel_status` | - | `recognized`, `version_pl{path,value}`, `initd{path,executable}`, `cnf{path,exists,socket,port}`, `panel_db{path,mysql_root_set,match}`, `service_name`, `checks:[{id,title,level,detail,fix}]` |
 
 `get_overview.health`：`{score:0-100, level:'ok'|'warn'|'risk', alerts:[{level,title,detail,fix}]}`
 
@@ -32,7 +55,7 @@
 
 | 方法 | 参数 | data |
 |---|---|---|
-| `versions` | - | `versions:[{v,series,patch,status:'running'\|stopped',port,socket,socket_ready,datadir,basedir,size,lts,eol,origin,incomplete,started_at,uptime,dbs,users}]`, `registry` |
+| `versions` | - | `versions`(0–1 个 `{v,series,patch,status,port,socket,socket_ready,datadir,basedir,size,lts,eol,is_eol,origin,uptime,dbs,users}`), `count`, `instance`(或 null), `registry` |
 | `version_detail` | `ver` | `v`,`meta{full_version,compile_os,compile_machine,compile_options,charset,datadir,basedir,tmpdir,pid_file,socket,port}` ,`service`,`registry`,`manifest`,`cnf{path,lines}` |
 | `releases` | `force=1`(可选) | `series:[{series,latest,lts,eol,support_end,release_date,patches:[{patch,date,url,sha256,size}]}]`, `fetched_at`, `cached`, `source` |
 | `releases_refresh` | - | 同上，强制联网刷新后返回 |

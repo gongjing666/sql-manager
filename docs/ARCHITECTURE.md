@@ -53,13 +53,37 @@ sql_manager/                     # 插件本体（zip 顶层目录，名字必�
 └── icon.png|icon.svg
 ```
 
+## 2.1 v1.1.0 架构变更：单实例 + 面板接管
+
+1.0.0 用「一补丁一目录」的多实例模型（`/www/server/mysql_mgr/<patch>`）。1.1.0 起改为**单实例**，
+并接管面板硬编码的标准路径，使面板原生「数据库」功能直接可用：
+
+| 项 | 路径 | 谁依赖 |
+|---|---|---|
+| basedir | `/www/server/mysql` | 面板 `panelPlugin.py`、`tools.py`、`panelTask.py`、`database_tool/mysql.py` |
+| datadir | `/www/server/data` | 面板数据库页、备份 |
+| socket | `/tmp/mysql.sock` | 面板 `db_mysql.py`（先读 `/etc/my.cnf` 的 socket，缺省回落到它） |
+| port | `3306` | 面板 `db_mysql.py` |
+| 配置文件 | `/etc/my.cnf`（首段 `[mysqld]`） | 面板 `public.CheckMyCnf()` 检测到 `[mysqld]` 后不再覆盖 |
+| 服务脚本 | `/etc/init.d/mysqld` | 面板 `tools.py`（stop/start）、`script/restart_database.py`（restart） |
+| 版本标记 | `/www/server/mysql/version.pl` | 面板版本识别 |
+| root 凭据 | 面板库 `data/db/panel.db` 的 `config.mysql_root` | 面板 `db_mysql.py` 连接用 |
+
+**注册表随之简化**：`versions` 最多一个条目，`ports` 只有 `3306`；
+安装前 `install_check` 会把「已存在实例」列为 blocker，必须先卸载才能换版本。
+
+**面板集成自检**：`panel_status()` 逐项检查上表 7 个条件并给 0–100 分，`panel_repair()` 幂等补齐。
+
 ## 3. 运行时布局（重装插件不丢）
 
 ```text
-/www/server/mysql_mgr/                 # 实例根（刻意不用 /www/server/mysql，避免与面板自带 MySQL 冲突）
-├── 8.4.13/                            # 某补丁版本的 basedir（bin/ lib/ share/）
-├── data/8.4.13/                       # datadir（error.log / slow.log / binlog 也在这里）
-└── run/8.4.13/                        # mysql 用户可访问：my.cnf / mysql.sock / mysql.pid
+/www/server/mysql/                     # basedir（面板标准路径；v1.1.0 起单实例）
+├── bin/mysqld                         # 面板 database_tool 用这里的客户端
+└── version.pl                         # 面板识别版本
+/www/server/data/                      # datadir（mysql-error.log / slow.log / mysql-bin.*）
+/etc/my.cnf                            # 面板读 socket/port
+/etc/init.d/mysqld                     # 面板起停服务
+/tmp/mysql.sock                        # 面板连接用的 socket
 /www/server/sql_manager/               # 插件运行目录（0700 root）
 ├── db/registry.json                   # 版本登记、端口表、root 凭据（0600）
 ├── db/monitor.sqlite3                 # 采集器时序库（7 天保留）
@@ -72,25 +96,20 @@ sql_manager/                     # 插件本体（zip 顶层目录，名字必�
 └── tmp/                               # 临时凭据文件（0600，用完即删）
 ```
 
-**为什么 run 目录不在 `/www/server/sql_manager` 下**：该目录是 0700 root，`mysqld` 以 `mysql` 用户运行，
-读不到 socket 与 my.cnf（排查记录见 [VERIFICATION.md](VERIFICATION.md) 的「安装排障」）。因此每版本运行目录
-放在 `mysql_mgr/run/<ver>`（`mysql:mysql` 0750）。
+**1.1.0 起**：实例直接使用面板标准路径（basedir `/www/server/mysql`、datadir `/www/server/data`、
+socket `/tmp/mysql.sock`），不再需要额外的 run 目录；socket 放在 `/tmp` 是面板 `db_mysql.py` 的约定。
 
 ## 4. 注册表（registry.json）
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "versions": {
     "8.4.13": {
       "v": "8.4.13", "series": "8.4",
-      "basedir": "/www/server/mysql_mgr/8.4.13",
-      "datadir": "/www/server/mysql_mgr/data/8.4.13",
-      "rundir": "/www/server/mysql_mgr/run/8.4.13",
-      "socket": ".../run/8.4.13/mysql.sock", "pid_file": ".../mysql.pid",
-      "cnf": ".../my.cnf", "unit": "sql-manager-mysql-8_4_13",
-      "port": 3306, "root_user": "root", "root_password": "<20 位随机>",
+      "root_user": "root", "root_password": "<20 位随机>",
       "origin": "binary|source|installing|failed", "installed_at": 1797227234
+      // 路径不落库：一律由 core.version_record() 计算为面板标准路径
     }
   },
   "ports": {"3306": "8.4.13"},
@@ -103,7 +122,7 @@ sql_manager/                     # 插件本体（zip 顶层目录，名字必�
 - 文件权限 `0600`，目录 `0700`；凭据只在本机、只被 root 与插件读取。
 - 所有读写走 `core.update_registry()`（`fcntl` 文件锁 + 原子 `os.replace`），避免并发覆盖。
 
-## 5. 安装流水线（bin/sm_install.py）
+## 5. 安装流水线（bin/sm_install.py，v1.1.0 单实例）
 
 ```text
 install_check（毫秒级，本地判断）
@@ -114,11 +133,12 @@ worker（独立进程，逐步写 state.json，前端轮询进度与日志）
   1 download      带进度下载到 cache/downloads（已存在则复用）
   2 verify        拉官方 .md5 比对 + gpg --verify 分离签名（MySQL Release 公钥）
   3 extract       tar.xz 解压到 <basedir>.extract，再原子 mv 到 basedir
-  4 config        生成 my.cnf（预设档 + 主机内存收敛 + 端口/socket 注入，chown mysql）
+  4 config        写 /etc/my.cnf（预设档 + 主机内存收敛；首段 [mysqld]，面板不会覆盖）
   5 compat         ldd 自检；Debian 13 把 libaio.so.1t64 补成 libaio.so.1（ABI 未变）
   6 initialize    mysqld --initialize-insecure（root 空密码，仅本机 socket 可达）
-  7 service       写 systemd 单元 -> systemctl start -> 等 socket 就绪
+  7 service       写 /etc/init.d/mysqld（+ systemd mysqld.service）-> start -> 等 socket/port 就绪
   8 secure        ALTER USER root 设随机密码 + 建 root@127.0.0.1/::1/% + 新凭据回连校验
+  8.5 panel       写 version.pl / init.d -> 写面板 config.mysql_root -> panel_recognized() 自检
   9 register      写 builds/<ver>/manifest.json 与 registry（origin=binary）
 ```
 
@@ -164,13 +184,13 @@ worker（独立进程，逐步写 state.json，前端轮询进度与日志）
 | root 凭据 | 每实例安装时生成 20 位随机密码，存 `registry.json`（0600），不回显到日志；下载/备份临时凭据文件 0600 用完即删 |
 | SQL 执行 | 面板内所有 SQL 走 **pymysql 参数化**；`sql_query` 仅允许 `SELECT/SHOW/EXPLAIN/DESC/WITH`，拒绝多语句与写关键字 |
 | 危险操作 | 删库要 `confirm=<库名>`、删表要 `confirm=<表名>`、删 root 要 `confirm=root`、删备份/卸载要 `confirm=1` |
-| 路径 | 卸载删除前校验路径必须以 `MYSQL_ROOT` 或 `RUN_DIR` 开头，拒绝越界删除 |
+| 路径 | 卸载删除前校验路径必须是 `/www/server/mysql` 或 `/www/server/data`，拒绝越界删除 |
 | 审计 | 所有写操作追加 `logs/audit.jsonl`（ts/uid/action/detail） |
 | 网络 | 安装默认 `bind-address = 0.0.0.0`（面板需远程管理），体检页对公网暴露给出 warn 并给修复建议 |
 
 ## 10. 设计取舍与已知限制
 
-- **不做面板 MySQL 的接管**：插件只管理自己安装的实例（`/www/server/mysql_mgr`），避免与面板「数据库」模块争抢配置。
+- **接管面板 MySQL 标准路径**（1.1.0 起）：装到 `/www/server/mysql` 并写面板凭据，换来面板「数据库」「网站」「备份」原生功能直接可用；代价是**只允许一个实例**，且会接管 `/etc/my.cnf`。
 - **物理备份不是 XtraBackup**：一致性靠 `FLUSH TABLES WITH READ LOCK` 的短锁窗口，TB 级实例建议外接 XtraBackup / 云快照。
 - **源码构建未在 CI 全量验证**：本机实测到「依赖安装 + cmake 配置 + 编译启动」链路（见 VERIFICATION），跨发行版仍以依赖矩阵为准。
-- **多实例**：一补丁一目录一端口一单元，天然支持并存；同补丁不支持多实例（换端口需另建目录，当前 UI 未开放）。
+- **单实例**：同一时间只管理一个 MySQL（面板路径只有一份）；换版本必须先卸载，备份与快照历史保留。

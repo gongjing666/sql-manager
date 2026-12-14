@@ -24,8 +24,51 @@ PLUGIN_PATH = os.path.dirname(os.path.abspath(__file__))
 if not os.path.isdir(PANEL_PATH):
     PANEL_PATH = os.path.dirname(os.path.dirname(PLUGIN_PATH))
 
-MYSQL_ROOT = '/www/server/mysql_mgr'          # 各补丁版本二进制：<root>/<patch>
-DATADIR_ROOT = os.path.join(MYSQL_ROOT, 'data')
+# ---- 面板标准路径（v1.1.0 起接管，单实例）----
+# 面板代码里这些路径是硬编码的：
+#   class/panelPlugin.py:  /www/server/mysql/bin
+#   class/tools.py:        /www/server/mysql/version.pl
+#   class/panelTask.py:    /www/server/mysql/bin/mysqldump
+#   class/db_mysql.py:     /etc/my.cnf 的 socket/port + config.mysql_root 密码
+#   script/restart_database.py: /etc/init.d/mysqld restart
+MYSQL_ROOT = '/www/server/mysql'              # basedir（面板硬编码）
+DATADIR_ROOT = '/www/server/data'             # datadir（面板标准）
+MYSQL_SOCKET = '/tmp/mysql.sock'              # 面板标准 socket
+MYSQL_PORT = 3306                             # 面板标准端口
+MYSQL_CNF = '/etc/my.cnf'                     # 面板从这里读 socket/port
+MYSQL_PID = '/www/server/data/mysqld.pid'
+MYSQL_VERSION_PL = '/www/server/mysql/version.pl'
+INITD_MYSQLD = '/etc/init.d/mysqld'
+UNIT_NAME = 'mysqld'
+# 面板 v13 把表拆到多个 sqlite 文件，映射关系在 /www/server/panel/config/databases.json。
+# config 表（含 mysql_root）实际在 data/db/panel.db；另两个是老版本/兜底位置。
+PANEL_DB_CANDIDATES = (
+    '/www/server/panel/data/db/panel.db',
+    '/www/server/panel/data/db/default.db',
+    '/www/server/panel/data/default.db',
+)
+PANEL_DB = PANEL_DB_CANDIDATES[0]
+
+
+def panel_db_path():
+    '''找到真正存放 config 表（mysql_root 字段）的面板库。'''
+    import sqlite3
+    fallback = ''
+    for path in PANEL_DB_CANDIDATES:
+        if not os.path.isfile(path):
+            continue
+        fallback = fallback or path
+        try:
+            con = sqlite3.connect('file:%s?mode=ro' % path, uri=True, timeout=3)
+            try:
+                con.execute('SELECT mysql_root FROM config WHERE id=1').fetchone()
+                return path
+            finally:
+                con.close()
+        except Exception:
+            continue
+    return fallback
+RUN_ROOT = MYSQL_ROOT                         # 兼容旧引用（运行目录已并入标准路径）
 DATA_ROOT = '/www/server/sql_manager'         # 插件运行目录（不随插件重装丢失）
 JOBS_DIR = os.path.join(DATA_ROOT, 'jobs')
 SNAP_DIR = os.path.join(DATA_ROOT, 'snapshots')
@@ -299,37 +342,110 @@ def update_registry(fn):
         return out
 
 
-def version_record(reg, ver):
+def version_record(reg, ver=''):
+    '''单实例记录：路径一律用面板标准路径，注册表只保存凭据/来源等元信息。'''
+    ver = ver or installed_version()
     rec = (reg.get('versions') or {}).get(ver) or {}
-    if not rec:
-        return {}
     out = dict(rec)
-    out.setdefault('v', ver)
-    out.setdefault('series', '.'.join(ver.split('.')[:2]))
-    out['basedir'] = out.get('basedir') or os.path.join(MYSQL_ROOT, ver)
-    out['datadir'] = out.get('datadir') or os.path.join(DATADIR_ROOT, ver)
-    out['rundir'] = out.get('rundir') or os.path.join(RUN_ROOT, ver)
-    out['socket'] = out.get('socket') or os.path.join(out['rundir'], 'mysql.sock')
-    out['pid_file'] = out.get('pid_file') or os.path.join(out['rundir'], 'mysql.pid')
-    out['cnf'] = out.get('cnf') or os.path.join(out['rundir'], 'my.cnf')
-    out['unit'] = out.get('unit') or ('sql-manager-mysql-%s' % ver.replace('.', '_'))
-    out.setdefault('port', 3306)
+    if not out and not ver:
+        return {}
+    out['v'] = ver
+    out['series'] = series_of(ver) if ver else ''
+    out['basedir'] = MYSQL_ROOT
+    out['datadir'] = DATADIR_ROOT
+    out['rundir'] = '/www/server/data'
+    out['socket'] = MYSQL_SOCKET
+    out['pid_file'] = MYSQL_PID
+    out['cnf'] = MYSQL_CNF
+    out['unit'] = UNIT_NAME
+    out['port'] = MYSQL_PORT
     out.setdefault('root_user', 'root')
     return out
 
 
+def current_record():
+    reg = load_registry()
+    return version_record(reg, installed_version())
+
+
+def read_version_pl():
+    '''面板标记文件里的版本（如 "8.4" 或 "8.4.13"）。'''
+    try:
+        with open(MYSQL_VERSION_PL, 'r', encoding='utf-8', errors='replace') as f:
+            return (f.read() or '').strip()
+    except OSError:
+        return ''
+
+
+def write_version_pl(ver):
+    '''写 /www/server/mysql/version.pl（面板用它识别已装版本）。'''
+    series = series_of(ver)
+    os.makedirs(MYSQL_ROOT, exist_ok=True)
+    with open(MYSQL_VERSION_PL, 'w', encoding='utf-8') as f:
+        f.write(series + '\n')
+    try:
+        os.chmod(MYSQL_VERSION_PL, 0o644)
+    except OSError:
+        pass
+    return MYSQL_VERSION_PL
+
+
+def mysqld_bin():
+    return os.path.join(MYSQL_ROOT, 'bin', 'mysqld')
+
+
+def mysql_installed():
+    return os.path.isfile(mysqld_bin())
+
+
+def installed_version():
+    '''单实例：返回补丁号（如 8.4.13），未安装返回空串。'''
+    if not mysql_installed():
+        return ''
+    pl = read_version_pl()
+    if PATCH_RE.match(pl):
+        return pl
+    meta = detect_version()
+    if meta.get('full_version'):
+        m = re.match(r'^(\d+\.\d+\.\d+)', meta['full_version'])
+        if m:
+            return m.group(1)
+    return pl if pl else ''
+
+
+_META_CACHE = {}
+
+
+def detect_version(force=False):
+    '''读 mysqld --version（按 mtime 缓存）。'''
+    path = mysqld_bin()
+    meta = {'full_version': '', 'compile_os': '', 'compile_machine': '', 'error': ''}
+    if not os.path.isfile(path):
+        return meta
+    try:
+        stamp = os.path.getmtime(path)
+    except OSError:
+        stamp = 0
+    cached = _META_CACHE.get('v')
+    if cached and not force and cached[0] == stamp:
+        return cached[1]
+    code, out, err = run_cmd([path, '--version'], timeout=6)
+    text = (out or '') + (err or '')
+    m = re.search(r'Ver\s+([0-9][0-9A-Za-z.\-]*)', text)
+    if m:
+        meta['full_version'] = m.group(1)
+    m = re.search(r'for ([^\s]+) on ([^\s]+)', text)
+    if m:
+        meta['compile_os'] = m.group(1)
+        meta['compile_machine'] = m.group(2)
+    _META_CACHE['v'] = (stamp, meta)
+    return meta
+
+
 def installed_versions():
-    '''磁盘上真实存在的版本目录（以 bin/mysqld 为准）。'''
-    out = []
-    if not os.path.isdir(MYSQL_ROOT):
-        return out
-    for name in os.listdir(MYSQL_ROOT):
-        if not PATCH_RE.match(name):
-            continue
-        if os.path.isfile(os.path.join(MYSQL_ROOT, name, 'bin', 'mysqld')):
-            out.append(name)
-    out.sort(key=ver_tuple, reverse=True)
-    return out
+    '''单实例：只有 0 或 1 个元素。'''
+    ver = installed_version()
+    return [ver] if ver else []
 
 
 def ver_tuple(v):
@@ -350,8 +466,8 @@ def series_of(ver):
 
 
 def mkbins(ver, name):
-    '''取某版本的可执行文件路径；缺失时返回空串。'''
-    path = os.path.join(MYSQL_ROOT, ver, 'bin', name)
+    '''取可执行文件路径（单实例：/www/server/mysql/bin/<name>）；缺失返回空串。'''
+    path = os.path.join(MYSQL_ROOT, 'bin', name)
     return path if os.path.isfile(path) else ''
 
 
@@ -529,20 +645,65 @@ def qs(text):
 UNIT_DIR = '/etc/systemd/system'
 
 
-def unit_path(rec):
-    return os.path.join(UNIT_DIR, '%s.service' % rec.get('unit'))
+UNIT_DIR = '/etc/systemd/system'
 
 
 def systemd_available():
     return os.path.isdir('/run/systemd/system') and os.path.isfile('/usr/bin/systemctl')
 
 
+INITD_TMPL = '''#!/bin/bash
+### BEGIN INIT INFO
+# Provides:          mysqld
+# Required-Start:    $remote_fs $syslog $network
+# Required-Stop:     $remote_fs $syslog $network
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: MySQL Server (installed by sql_manager plugin)
+### END INIT INFO
+# 面板通过 /etc/init.d/mysqld 起停 MySQL（class/tools.py、script/restart_database.py）。
+# 优先走 systemd 单元，容器等无 systemd 环境退化为直接起 mysqld。
+
+BASEDIR='{basedir}'
+CNF='{cnf}'
+PIDFILE='{pidfile}'
+SOCKET='{socket}'
+USER='{user}'
+
+have_systemd() {{ [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; }}
+
+start_mysql() {{
+  if have_systemd; then systemctl start mysqld.service; return $?; fi
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then echo 'mysqld already running'; return 0; fi
+  su -s /bin/sh "$USER" -c "$BASEDIR/bin/mysqld --defaults-file=$CNF --daemonize"
+}}
+
+stop_mysql() {{
+  if have_systemd; then systemctl stop mysqld.service; return $?; fi
+  local pid=''
+  [ -f "$PIDFILE" ] && pid=$(cat "$PIDFILE")
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    kill "$pid"; for i in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || return 0; sleep 1; done; kill -9 "$pid" 2>/dev/null; return 0
+  fi
+  return 0
+}}
+
+case "$1" in
+  start)   start_mysql ;;
+  stop)    stop_mysql ;;
+  restart) stop_mysql; sleep 1; start_mysql ;;
+  reload)  start_mysql ;;
+  status)  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then echo 'MySQL is running'; exit 0; else echo 'MySQL is stopped'; exit 3; fi ;;
+  *) echo "Usage: $0 start|stop|restart|status"; exit 2 ;;
+esac
+'''
+
+
 def render_unit(rec):
     return '\n'.join([
         '[Unit]',
-        'Description=MySQL %s (SQL Manager)' % rec.get('v'),
+        'Description=MySQL Server (SQL Manager, panel-compatible)',
         'After=network.target',
-        'Documentation=https://dev.mysql.com/doc/refman/%s/en/' % rec.get('series', '8.4'),
         '',
         '[Service]',
         'Type=simple',
@@ -554,7 +715,6 @@ def render_unit(rec):
         'RestartSec=5',
         'LimitNOFILE=65535',
         'TimeoutSec=300',
-        'PrivateTmp=false',
         '',
         '[Install]',
         'WantedBy=multi-user.target',
@@ -562,30 +722,46 @@ def render_unit(rec):
     ])
 
 
+def unit_path(rec=None):
+    return os.path.join(UNIT_DIR, '%s.service' % UNIT_NAME)
+
+
 def write_unit(rec):
-    '''写 systemd 单元并 reload。返回单元路径（失败抛异常）。'''
-    if not systemd_available():
-        return ''
-    path = unit_path(rec)
-    content = render_unit(rec)
+    '''写面板约定的 /etc/init.d/mysqld 与 systemd mysqld.service。返回 init.d 路径。'''
+    content = INITD_TMPL.format(basedir=rec['basedir'], cnf=rec['cnf'],
+                                pidfile=rec.get('pid_file') or MYSQL_PID,
+                                socket=rec.get('socket') or MYSQL_SOCKET,
+                                user=MYSQL_USER)
     old = ''
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(INITD_MYSQLD, 'r', encoding='utf-8', errors='replace') as f:
             old = f.read()
     except OSError:
         pass
     if old != content:
-        with open(path, 'w', encoding='utf-8') as f:
+        with open(INITD_MYSQLD, 'w', encoding='utf-8') as f:
             f.write(content)
-        os.chmod(path, 0o644)
-        run_cmd(['systemctl', 'daemon-reload'], timeout=20)
-    return path
+        os.chmod(INITD_MYSQLD, 0o755)
+    if systemd_available():
+        path = unit_path()
+        unit = render_unit(rec)
+        old_unit = ''
+        try:
+            with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                old_unit = f.read()
+        except OSError:
+            pass
+        if old_unit != unit:
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(unit)
+            os.chmod(path, 0o644)
+            run_cmd(['systemctl', 'daemon-reload'], timeout=20)
+    return INITD_MYSQLD
 
 
-def service_state(rec):
-    '''返回 {running, pid, via, pid_file_exists, listening}。'''
+def service_state(rec=None):
     pid = 0
-    pf = rec.get('pid_file') or ''
+    pf = (rec or {}).get('pid_file') or MYSQL_PID
     if pf and os.path.isfile(pf):
         try:
             with open(pf, 'r') as f:
@@ -593,55 +769,97 @@ def service_state(rec):
         except Exception:
             pid = 0
     alive = pid_alive(pid)
-    listening = port_listening(rec.get('port') or 0) if rec.get('port') else False
+    listening = port_listening((rec or {}).get('port') or MYSQL_PORT)
     via = 'pidfile'
     if not alive and systemd_available():
-        code, out, _ = run_cmd(['systemctl', 'is-active', '%s.service' % rec.get('unit')], timeout=5)
+        code, out, _ = run_cmd(['systemctl', 'is-active', '%s.service' % UNIT_NAME], timeout=5)
         if out.strip() == 'active':
             code2, out2, _ = run_cmd(['systemctl', 'show', '-p', 'MainPID', '--value',
-                                       '%s.service' % rec.get('unit')], timeout=5)
+                                       '%s.service' % UNIT_NAME], timeout=5)
             try:
                 pid = int(out2.strip() or 0)
             except ValueError:
                 pid = 0
-            alive = pid_alive(pid) or True
+            alive = pid_alive(pid) or bool(listening)
             via = 'systemd'
     return {'running': bool(alive or listening), 'pid': pid if alive else 0,
             'via': via, 'listening': bool(listening)}
 
 
-def service_start(rec):
-    if systemd_available():
-        write_unit(rec)
-        # 让实例开机自启（幂等）
-        run_cmd(['systemctl', 'enable', '%s.service' % rec.get('unit')], timeout=30)
-        code, out, err = run_cmd(['systemctl', 'start', '%s.service' % rec.get('unit')], timeout=300)
-        return code, (out + err).strip()
-    mysqld = os.path.join(rec['basedir'], 'bin', 'mysqld')
-    os.makedirs(os.path.dirname(rec['pid_file']), exist_ok=True)
-    cmd = ['su', '-s', '/bin/sh', MYSQL_USER, '-c',
-           '%s --defaults-file=%s --daemonize' % (mysqld, rec['cnf'])]
-    code, out, err = run_cmd(cmd, timeout=300)
+def service_start(rec=None):
+    code, out, err = run_cmd(['/etc/init.d/mysqld', 'start'], timeout=300)
     return code, (out + err).strip()
 
 
-def service_stop(rec):
-    if systemd_available():
-        code, out, err = run_cmd(['systemctl', 'stop', '%s.service' % rec.get('unit')], timeout=180)
-        return code, (out + err).strip()
-    code, out, err = run_cmd(['mysqladmin', '--defaults-file=%s' % rec['cnf'], 'shutdown'], timeout=120)
+def service_stop(rec=None):
+    code, out, err = run_cmd(['/etc/init.d/mysqld', 'stop'], timeout=180)
     return code, (out + err).strip()
 
 
-def service_restart(rec):
+def service_restart(rec=None):
     if systemd_available():
-        write_unit(rec)
-        code, out, err = run_cmd(['systemctl', 'restart', '%s.service' % rec.get('unit')], timeout=300)
-        return code, (out + err).strip()
-    service_stop(rec)
-    time.sleep(1)
-    return service_start(rec)
+        run_cmd(['systemctl', 'enable', '%s.service' % UNIT_NAME], timeout=30)
+    code, out, err = run_cmd(['/etc/init.d/mysqld', 'restart'], timeout=300)
+    return code, (out + err).strip()
 
+
+# ---------------------------------------------------------------- 面板集成
+
+def panel_mysql_root():
+    '''读面板库 config.mysql_root（面板用它连 MySQL）。'''
+    try:
+        import sqlite3
+        con = sqlite3.connect(panel_db_path(), timeout=5)
+        try:
+            row = con.execute('SELECT mysql_root FROM config WHERE id=1').fetchone()
+            return (row[0] or '') if row else ''
+        finally:
+            con.close()
+    except Exception:
+        return ''
+
+
+def set_panel_mysql_root(password):
+    '''把 root 密码写进面板 config.mysql_root，让面板原生「数据库」功能能连上。'''
+    import sqlite3
+    con = sqlite3.connect(panel_db_path(), timeout=10)
+    try:
+        cur = con.cursor()
+        cur.execute('UPDATE config SET mysql_root=? WHERE id=1', (password,))
+        if cur.rowcount == 0:
+            try:
+                cur.execute('INSERT INTO config (id, mysql_root) VALUES (1, ?)', (password,))
+            except Exception:
+                pass
+        con.commit()
+        row = cur.execute('SELECT mysql_root FROM config WHERE id=1').fetchone()
+        return (row[0] or '') if row else ''
+    finally:
+        con.close()
+
+
+def panel_recognized():
+    '''面板是否已能识别本插件安装的 MySQL（路径/版本标记/服务脚本/凭据齐全）。'''
+    rec = current_record()
+    checks = {
+        'basedir': os.path.isdir(os.path.join(MYSQL_ROOT, 'bin')),
+        'mysqld': mysql_installed(),
+        'version_pl': os.path.isfile(MYSQL_VERSION_PL) and bool(read_version_pl()),
+        'initd': os.path.isfile(INITD_MYSQLD) and os.access(INITD_MYSQLD, os.X_OK),
+        'cnf_socket': False, 'cnf_port': False, 'mysql_root': False,
+    }
+    try:
+        with open(MYSQL_CNF, 'r', encoding='utf-8', errors='replace') as f:
+            text = f.read()
+        checks['cnf_socket'] = ('socket' in text) and ('/tmp/mysql.sock' in text)
+        checks['cnf_port'] = bool(re.search(r'^\s*port\s*=\s*3306\s*$', text, re.M))
+    except OSError:
+        pass
+    pw = panel_mysql_root()
+    mine = (rec or {}).get('root_password') or ''
+    checks['mysql_root'] = bool(pw) and bool(mine) and pw == mine
+    return {'recognized': all(checks.values()), 'checks': checks,
+            'record': {k: (rec or {}).get(k) for k in ('v', 'port', 'root_user')}}
 
 # ------------------------------------------------------------------ 任务框架
 

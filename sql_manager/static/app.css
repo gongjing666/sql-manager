@@ -925,8 +925,18 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 #sm-root .sm-profile-main { flex: 1; min-width: 0; }
 #sm-root .sm-profile-name { font-weight: 600; font-size: 12.5px; }
 #sm-root .sm-profile-desc { font-size: var(--sm-fs-2xs); color: var(--sm-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#sm-root .sm-diag-score.compact { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; }
-#sm-root .sm-diag-score.compact .sm-chart { width: 76px; height: 76px; }
+#sm-root .sm-diag-score.compact { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: center; }
+#sm-root .sm-diag-score.compact .sm-chart { width: 96px; height: 96px; }
+#sm-root .sm-diag-score-meta { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+#sm-root .sm-diag-score-title { font-size: 13px; color: var(--sm-text-3); line-height: 1.3; }
+#sm-root .sm-diag-grade { display: flex; align-items: center; }
+#sm-root .sm-diag-score-meta .sm-hint { line-height: 1.55; overflow-wrap: anywhere; }
+#sm-root.sm-w-sm .sm-diag-score.compact { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }
+#sm-root.sm-w-sm .sm-diag-score.compact .sm-chart { width: 80px; height: 80px; }
+@media (max-width: 1024px) {
+  #sm-root .sm-diag-score.compact { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }
+  #sm-root .sm-diag-score.compact .sm-chart { width: 80px; height: 80px; }
+}
 #sm-root .sm-diag-scroll { max-height: 180px; overflow: auto; margin-top: 10px; padding-right: 2px; }
 #sm-root .sm-diag-ok { font-size: var(--sm-fs-2xs); color: var(--sm-text-3); padding: 6px 2px; }
 #sm-root .sm-side-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0 2px; }
@@ -1046,7 +1056,7 @@ body.sm-standalone-page #sm-root { margin: 0 auto; }
 }
 
 /* 1000px 宽档：多列 + 更紧凑的纵向节奏（减少弹层内部滚动幅度） */
-#sm-root.sm-w-lg .sm-content { padding: 14px 16px; }
+#sm-root.sm-w-lg .sm-content { padding: 10px 16px; }
 #sm-root.sm-w-lg .sm-view { gap: 12px; }
 #sm-root.sm-w-lg .sm-card-head { min-height: 40px; }
 #sm-root.sm-w-lg .sm-card-body { padding: 12px 14px; }

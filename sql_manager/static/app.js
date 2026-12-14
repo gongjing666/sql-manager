@@ -4280,9 +4280,14 @@
     var body = bad.map(rowHTML).join('');
     if (okCount) body += '<div class="sm-diag-ok">✓ ' + okCount + ' 项正常（已折叠）</div>';
     if (!checks.length) body = '<div class="sm-muted sm-small">暂无检查项</div>';
-    return '<div class="sm-diag-score compact"><div id="smConfigScore" class="sm-chart"></div><div>' +
-      '<div class="sm-row"><span class="sm-stat">' + (diag.score == null ? '--' : diag.score) + '</span><span class="sm-muted">/ 100 配置健康分</span></div>' +
-      '<div class="sm-hint" style="margin-top:4px">仅显示风险/建议项，正常项折叠。</div></div></div>' +
+    var score = diag.score == null ? null : Number(diag.score);
+    var grade = score == null ? { label: '--', tone: 'muted' }
+      : (score >= 85 ? { label: '健康', tone: 'ok' } : (score >= 60 ? { label: '关注', tone: 'warn' } : { label: '风险', tone: 'err' }));
+    return '<div class="sm-diag-score compact"><div id="smConfigScore" class="sm-chart"></div>' +
+      '<div class="sm-diag-score-meta">' +
+      '<div class="sm-diag-score-title">配置健康分</div>' +
+      '<div class="sm-diag-grade">' + UI.pill(grade.label, grade.tone) + '</div>' +
+      '<div class="sm-hint">仅显示风险/建议项，正常项折叠。</div></div></div>' +
       '<div class="sm-diag-scroll">' + body + '</div>';
   }
   function configProfilesHTML() {
@@ -4391,10 +4396,9 @@
         SMCharts.ring(ring, {
           value: Number(diag.score || 0) / 100,
           sub: String(diag.score == null ? '--' : diag.score),
-          label: '配置分',
           colorFor: function (value) {
             if (value < 0.6) return '#d93026';
-            if (value < 0.8) return '#d48806';
+            if (value < 0.85) return '#d48806';
             return '#20a53a';
           }
         });

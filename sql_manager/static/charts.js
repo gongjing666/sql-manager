@@ -446,7 +446,9 @@
       label.textContent = opts.label;
     }
     if (opts.sub != null) {
-      var sub = el('text', { x: c, y: c - 6, 'text-anchor': 'middle', class: 'sm-ring-value' }, svg);
+      // 无副标题时把数值垂直居中，避免 96px 环里数字偏上
+      var subY = opts.label ? c - 6 : c + 6;
+      var sub = el('text', { x: c, y: subY, 'text-anchor': 'middle', class: 'sm-ring-value' }, svg);
       sub.textContent = String(opts.sub);
     }
   }

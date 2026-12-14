@@ -104,6 +104,14 @@
 
 脚本：`scripts/dev/check-geometry.mjs`（四视口断言 `top>=0` 且 `top+height<=vh`）；截图 `docs/assets/geometry-*.png`。
 
+### 1.9.7 服务操作参数冲突与停止图标（1.1.7）
+
+- 根因：前端 POST 参数名 `action` 与面板 `run_exec` 的路由参数同名，被覆盖后命中 `ARGS_ERR`（指定参数无效!）。
+- 修法：前端改传 `do`，后端按 `do → act → action` 兼容。
+- 实测：`action=reload` → 面板返回「指定参数无效!」；`do=reload` → 插件返回「操作完成」。
+- 真实面板四按钮：重启（toast「MySQL 重启完成」）、停止（状态→已停止）、启动（→运行中，Socket 就绪）、重载（FLUSH 成功）。
+- 停止图标改为实心圆角方块（`fill=currentColor`），与启动/重启/重载风格统一。
+
 ### 1.9.6 配置体检评分块（1.1.6）
 
 | 视口 | 环 | 评分块 | 卡高 | 配置页内容高 | 环内文字 | 文字重叠 |

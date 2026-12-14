@@ -1532,7 +1532,7 @@
     H.service_action = function (p) {
       var svc = getM().service[p.ver];
       if (!svc) throw new Error('版本不存在：' + p.ver);
-      var action = p.action;
+      var action = p.do || p.act || p.action;
       if (action === 'start' || action === 'restart') {
         svc.running = true;
         svc.pid = 21044 + Number(p.ver.replace(/\./g, '').slice(-2) || 0);
@@ -1550,7 +1550,10 @@
       }
       var vv = versionOf(p.ver);
       if (vv) {
+        vv.running = svc.running;
         vv.status = svc.running ? 'running' : 'stopped';
+        vv.pid = svc.pid;
+        vv.uptime = svc.running ? (action === 'restart' ? 1 : (vv.uptime || 1)) : 0;
         vv.started_at = svc.running ? now() - 1 : 0;
         vv.socket_ready = svc.socket_ready;
       }
@@ -2119,8 +2122,9 @@
       database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
       plus: 'M12 5v14M5 12h14',
       refresh: 'M20 11a8 8 0 1 0-2.3 6M20 5v6h-6',
-      play: 'M7 4l13 8-13 8V4Z',
-      stop: 'M6 6h12v12H6z',
+      play: 'M8.5 5.2c0-.9 1-1.4 1.8-.9l8.8 5.8c.7.5.7 1.5 0 2l-8.8 5.8c-.8.5-1.8 0-1.8-.9V5.2Z',
+      stop: 'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
+      reload: 'M4 12a8 8 0 1 1 2.3 5.7M4 20v-6h6',
       power: 'M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0',
       trash: 'M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13',
       key: 'M14 10a4 4 0 1 0-7.5 2L3 15.5V19h3.5l1-1v-2h2l1.5-1.5A4 4 0 0 0 14 10Z',
@@ -2152,11 +2156,15 @@
       link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 1 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 1 0 5.7 5.7l1.5-1.5'
     };
 
+    var FILLED_ICONS = { stop: true, play: true };
     function icon(name, size) {
       var path = ICONS[name];
       if (!path) return '';
       var s = size || 14;
-      return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;vertical-align:-2px">' +
+      var paint = FILLED_ICONS[name]
+        ? 'fill="currentColor" stroke="none"'
+        : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+      return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" ' + paint + ' aria-hidden="true" style="flex:none;vertical-align:-2px">' +
         '<path d="' + path + '"/></svg>';
     }
 
@@ -3802,7 +3810,7 @@
         '<div class="sm-service-actions">' +
         (running
           ? '<button class="sm-btn sm" data-act="serviceAction" data-do="restart">' + UI.icon('refresh', 13) + '重启</button>' +
-            '<button class="sm-btn sm" data-act="serviceAction" data-do="reload">重载</button>' +
+            '<button class="sm-btn sm" data-act="serviceAction" data-do="reload">' + UI.icon('reload', 13) + '重载</button>' +
             '<button class="sm-btn sm danger" data-act="serviceAction" data-do="stop">' + UI.icon('stop', 13) + '停止</button>'
           : '<button class="sm-btn sm primary" data-act="serviceAction" data-do="start">' + UI.icon('play', 13) + '启动</button>') +
         '<button class="sm-btn sm ghost" data-act="refresh">' + UI.icon('refresh', 13) + '刷新</button></div></div></div></div>';
@@ -5200,7 +5208,7 @@
       okText: '确认' + labels[action]
     }).then(function (ok) {
       if (!ok) return;
-      api('service_action', { ver: state.current, action: action }).then(function (result) {
+      api('service_action', { ver: state.current, do: action }).then(function (result) {
         UI.toast('MySQL ' + (labels[action] || action) + '完成', 'ok');
         void result;
         loadVersions().catch(function () {}).then(function () { reloadCurrent(); });

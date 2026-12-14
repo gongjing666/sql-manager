@@ -61,7 +61,12 @@ class SvcMixin(object):
         ver, bad = self._need_ver(args)
         if bad:
             return bad
-        action = str(self._arg(args, 'action', 'status') or 'status').strip()
+        # 参数名注意：不能叫 action —— 面板框架用 get['action'] 做路由白名单校验
+        # （BTPanel/__init__.py run_exec：if not get['action'] in defs -> ARGS_ERR），
+        # POST body 里的 action 会覆盖路由参数，导致「指定参数无效!」。
+        # 因此前端传 do；这里按 do -> act -> action 顺序兼容旧调用方。
+        action = str(self._arg(args, 'do', '') or self._arg(args, 'act', '')
+                      or self._arg(args, 'action', 'status') or 'status').strip()
         if action not in ('start', 'stop', 'restart', 'reload'):
             return self._err('不支持的操作：%s' % action)
         rec = self._rec(ver)

@@ -209,7 +209,9 @@ class DbMixin(object):
             table = self._check_db_name(self._arg(args, 'table', ''))
         except ValueError as e:
             return self._err(str(e))
-        action = str(self._arg(args, 'action', '') or '').strip().upper()
+        # 同 service_action：避免与面板路由参数 action 撞名，优先读 do/op
+        action = str(self._arg(args, 'do', '') or self._arg(args, 'op', '')
+                     or self._arg(args, 'action', '') or '').strip().upper()
         allowed = {'OPTIMIZE', 'ANALYZE', 'CHECK', 'REPAIR', 'TRUNCATE', 'DROP'}
         if action not in allowed:
             return self._err('不支持的表操作：%s' % action)

@@ -1,5 +1,29 @@
 # 变更记录（CHANGELOG）
 
+## 1.1.7 — 2026-12-14
+
+### 修复
+- **安装页 / 服务页的「重启」「停止」「重载」点击提示「指定参数无效」**：
+  前端把操作名放在 POST 参数 `action` 里，而面板框架 `BTPanel` 的 `run_exec` 用 `get['action']` 做路由白名单校验
+  （`if not get['action'] in defs: return ARGS_ERR`），body 里的 `action=restart` 覆盖了路由参数，直接被面板拦下。
+  前端改传 `do`；后端 `service_action` 按 `do → act → action` 顺序兼容，`table_action` 同样优先读 `do`/`op`。
+- **「停止」按钮图标重做**：原来语义不清，改为实心圆角方块（⏹ 语义，红色 danger 样式），与启动（三角）/重启（刷新）/重载（循环）风格统一。
+
+### 实测（真实面板）
+
+| 操作 | 结果 |
+|---|---|
+| 安装页「重启」 | 成功，toast「MySQL 重启完成」，状态「运行中」 |
+| 服务页「停止」 | 成功，状态变「已停止」，PID 0 |
+| 服务页「启动」 | 成功，状态回「运行中」，Socket 就绪 |
+| 服务页「重载」 | 成功（FLUSH PRIVILEGES / TABLES），状态「运行中」 |
+| 旧写法（body `action=`） | 复现面板报「指定参数无效!」 |
+| 新写法（body `do=`） | 正常执行 |
+
+无头 7/7 页签通过、pageerror 0、console error 0。
+
+## 1.1.6 — 2026-12-14
+
 ## 1.1.6 — 2026-12-14
 
 ### 修复
